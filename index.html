@@ -1,0 +1,877 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Reading the Weather: a game about organizational environments</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#EEF2F3;--paper:#FFF;--ink:#1A1A1A;--muted:#4A5257;--line:#C9CED1;--accent:#0E5A66;--accent-bg:#E3ECEE;--warn:#A3281D;--ok:#1E6B3A;
+  --ui:"Atkinson Hyperlegible","Segoe UI",system-ui,sans-serif;--head:"Space Grotesk","Segoe UI",system-ui,sans-serif;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme: dark){:root{--bg:#121A1D;--paper:#1B2529;--ink:#E6ECEE;--muted:#A3B0B5;--line:#33434A;--accent:#6FC0C9;--accent-bg:#1F3338;--warn:#F08B7E;--ok:#7FD29A}}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 var(--ui)}
+main{max-width:860px;margin:auto;padding:16px 14px 60px}
+h1,h2,h3{font-family:var(--head);line-height:1.2}
+h1{font-size:clamp(1.7rem,5vw,2.4rem);margin:.2em 0} h2{font-size:1.3rem;margin:0 0 .5em} h3{font-size:1.05rem;margin:1em 0 .4em}
+p{margin:.5em 0}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:14px}
+.muted{color:var(--muted)} .small{font-size:.9rem}
+.btn{font:inherit;border:1.5px solid var(--accent);background:var(--paper);color:var(--accent);padding:.55em 1em;border-radius:8px;cursor:pointer;min-height:44px}
+.btn.primary{background:var(--accent);color:var(--paper)}
+.btn.link{border:none;background:none;text-decoration:underline;padding:.3em;min-height:0;color:var(--muted)}
+input[type=text],select,textarea{font:inherit;color:inherit;width:100%;padding:.55em;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+textarea{min-height:5em;resize:vertical}
+label.block{display:block;font-weight:700;margin:.8em 0 .2em}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.choices{display:grid;gap:10px}
+.choice{display:block;text-align:left;width:100%}
+.choice b{display:block;font-family:var(--head)}
+.card{border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:8px;padding:12px 14px;margin:12px 0 6px;background:var(--paper)}
+.card .kind{font-family:var(--head);font-weight:700;font-size:1.05rem}
+.card .from{font-size:.85rem;color:var(--muted);border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:6px}
+.insider{border-left-color:#B7791F;background:var(--accent-bg)}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.seg label{position:relative;flex:1 1 0;min-width:44px;text-align:center;border:1px solid var(--line);border-radius:8px;padding:.45em .35em;cursor:pointer;background:var(--bg);font-size:.95rem}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label.on{background:var(--accent);color:var(--paper);border-color:var(--accent)}
+.seg input:focus-visible + span{outline:3px solid var(--accent);outline-offset:3px}
+.ends{display:flex;justify-content:space-between;font-size:.82rem;color:var(--muted);margin-top:-6px}
+.err{color:var(--warn);min-height:1.3em;font-size:.95rem;margin:.5em 0}
+.big{font-family:var(--head);font-weight:700;font-size:clamp(2.2rem,10vw,3.6rem);letter-spacing:.12em;color:var(--accent);line-height:1.1}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}
+.stat{background:var(--accent-bg);border-radius:8px;padding:8px 12px;min-width:110px}
+.stat b{display:block;font-family:var(--head);font-size:1.4rem}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}
+.nums div{background:var(--accent-bg);border-radius:8px;padding:8px 10px;font-size:.85rem}
+.nums b{display:block;font-family:var(--head);font-size:1.25rem}
+.ask{border-top:2px solid var(--accent);padding-top:8px;margin-top:10px}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.tablewrap{overflow-x:auto}
+.move{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.move input{margin-top:.3em;width:1.25em;height:1.25em;flex:none}
+.move .cost{font-weight:700;white-space:nowrap}
+.sub{margin:4px 0 6px 2.2em}
+.tag{display:inline-block;font-size:.8rem;padding:1px 8px;border-radius:6px;background:var(--accent-bg);color:var(--accent);font-weight:700}
+.T{color:var(--ok);font-weight:700}.N{color:var(--warn);font-weight:700}.P{font-weight:700}
+.qr{width:216px;height:216px;background:#fff;padding:8px;border-radius:8px;flex:none}
+details{border-top:1px solid var(--line);padding:8px 0;margin-top:8px} summary{cursor:pointer;font-weight:700}
+ol li,ul li{margin-bottom:.35em}
+.footer{margin-top:28px;text-align:center}
+.testbar{position:sticky;bottom:0;background:var(--accent-bg);padding:8px;border-radius:8px;margin-top:20px;font-size:.9rem}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+svg text{font-family:var(--ui)}
+.record h1{font-size:1.6rem} .record h2{margin-top:1.2em} .record table{font-size:.9rem}
+.record .q{break-inside:avoid;border-top:1px solid var(--line);padding-top:6px;margin-top:10px}
+@media print{
+  :root{--bg:#fff;--paper:#fff;--ink:#000;--muted:#333;--line:#999;--accent:#0E5A66;--accent-bg:#EEF2F3}
+  body{background:#fff;font-size:11pt} main{max-width:none;padding:0}
+  .noprint,.footer,.testbar{display:none!important} .panel{border:none;padding:0;margin-top:8px}
+}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+"use strict";
+/* =====================================================================
+   SETTINGS
+   ===================================================================== */
+const CONFIG = {
+  cohort: "OT-2027",              // change every time you run the course
+  contentVersion: 1,              // change whenever you change briefings, signals, scoring or tests
+  dataVersion: 1,
+  googleForm: { action: "", entryId: "" },   // e.g. "https://docs.google.com/forms/d/e/XXXX/formResponse", "entry.123456789"
+  googleFormColumns: { session: "", team: "", member: "", kind: "", consent: "" }, // optional extra columns (entry IDs)
+  researchContact: "the course lecturer",     // who students contact to withdraw their data
+  startSlack: 8, income: 2, maxMoves: 2, cardsPerMember: 2, maxMembers: 8,
+  // Shown at the end of every record. Change it to match the portfolio assignment.
+  portfolioPrompt: "Using this record, identify the quarter in which you misread the environment most. Explain the misreading with Milliken's three types of uncertainty and Daft's framework of environmental uncertainty. Then compare it with how Novo has actually responded to a comparable recent change in its environment, using sources from the last 12 months. Which explains Novo's response better: adaptation to the environment as it is, or management's perception of it?"
+};
+
+/* =====================================================================
+   CONTENT: four quarters. truth: T true, P partly true, N noise.
+   epi: the designed kind of claim (fact, interpretation, rumour).
+   key: the designed dominant type of uncertainty (state, effect, response).
+   ===================================================================== */
+const QUARTERS = {
+  1: { title:"Running hot", key:"state", truth:{cx:3, ch:2},
+    paras:["Demand for our weight-loss and diabetes injections has outrun every forecast. Prescriptions rose 40% over the year, and pharmacies in several countries report stock-outs. Our own plants run at the limit, and about a third of fill-finish volume goes through contract manufacturers.",
+           "Cash is strong, but the board is impatient: every lost prescription is a patient a competitor may win later. Investors ask whether growth can last. Employees ask whether the pace can."],
+    nums:[["Own capacity in use","98%"],["Fill-finish at contract sites","33%"],["Share of obesity-drug market","55%"],["Starting slack","8"]],
+    ask:"What could interrupt our growth next quarter, and how do we protect against it?",
+    event:"Inspectors halt deliveries from the contract fill-finish site for the rest of the quarter. A third of fill-finish capacity disappears while demand keeps growing.",
+    signals:[
+      {id:"A", truth:"T", epi:"fact", kind:"Sales report", from:"From: Commercial analytics · To: Executive team", text:"Prescriptions are up 40% on last year. Eleven countries report stock-outs of the starter dose. Our reps say doctors now hold back new patients until supply is secure, and some are trying alternatives."},
+      {id:"B", truth:"T", epi:"fact", kind:"Operations memo", from:"From: Head of Product Supply", text:"Our own fill-finish lines have run at 98% for three months. There is no spare shift left. If a contract site fails, we cannot absorb the loss internally this quarter."},
+      {id:"C", truth:"N", epi:"rumour", kind:"Lifestyle blog", from:"Influencer post, 12 million followers", text:"“Weight-loss shots are over. Everyone I know is switching to fasting.” The post has 400,000 likes. The comments are split, and no data is cited."},
+      {id:"D", truth:"P", epi:"interpretation", kind:"Analyst note", from:"Investment bank, equity research", text:"We see competitors two to three years from a product that matches current efficacy. Near-term pipeline risk looks low, although approval timelines have surprised the market before."},
+      {id:"E", truth:"N", epi:"fact", kind:"Trade press", from:"Pharma trade weekly", text:"The European Commission is consulting on new rules for advertising prescription medicines, to apply from 2031. Industry associations will submit responses by the end of next year."},
+      {id:"F", truth:"T", epi:"fact", kind:"Forwarded email", from:"From: Quality manager, contract manufacturer · via Procurement", text:"Inspectors spent four days at our Site 2 and asked for extra batch records. We expect to close the observations within the quarter. Deliveries to you continue for now."}]},
+  2: { title:"Noise from Washington", key:"state", truth:{cx:4, ch:3},
+    paras:["Supply is recovering, but the news flow has become loud. US politicians campaign on drug prices, and newspapers speculate about caps on weight-loss drugs. Doctors report patients buying cheaper copies from compounding pharmacies, which are not approved products.",
+           "A competitor is said to be close to an oral pill. The executive team has more information than ever and less agreement about what matters."],
+    nums:[["Own capacity in use","90%"],["US share of our sales","55%"],["US use that is compounded copies (est.)","10%"]],
+    ask:"Which of these developments is real for us this quarter, and which can wait?",
+    event:"The price-cap bill never comes to a vote. Compounded copies keep spreading, and the regulator warns about dosing errors. The competitor's filing moves forward.",
+    insider:{who:"Your contact in Washington", text:"No vote on price caps this quarter, whatever the papers say. What is real: the compounded copies, and the competitor's filing, which is moving faster than people think."},
+    signals:[
+      {id:"A", truth:"N", epi:"rumour", kind:"Washington newsletter", from:"Paid political briefing", text:"Insiders say the price-cap bill is “certain to pass this quarter”. Three more senators have signed on. Companies should prepare for lower US prices by summer."},
+      {id:"B", truth:"N", epi:"interpretation", kind:"Newspaper", from:"National daily, front page", text:"“Pharma lobby losing the fight on drug prices.” A new poll shows 70% of voters support capping the price of weight-loss drugs. Opposition politicians promise action."},
+      {id:"C", truth:"T", epi:"fact", kind:"Committee calendar", from:"From: Government affairs office", text:"The committee has published its schedule. There is no markup or vote on the price-cap bill before the recess. The earliest possible vote is next quarter."},
+      {id:"D", truth:"T", epi:"fact", kind:"Letter", from:"From: National doctors' association", text:"Our members report more patients using compounded copies bought online. We have seen dosing errors and two hospitalisations. We ask manufacturers and regulators to act together."},
+      {id:"E", truth:"P", epi:"interpretation", kind:"Statement", from:"From: National patient organisation", text:"We share the concern about unregulated copies. But many patients turn to them because approved drugs are scarce or unaffordable. Any response must protect access, not only safety."},
+      {id:"F", truth:"T", epi:"fact", kind:"Regulatory database", from:"Public filing record", text:"A competitor has filed for accelerated approval of an oral weight-loss pill. A decision is expected within six months, possibly sooner if priority review is granted."}]},
+  3: { title:"The competitor lands", key:"effect", truth:{cx:5, ch:5},
+    paras:["A competitor's oral weight-loss pill is close to market. It is a pill rather than an injection, and it is expected to be cheaper. Insurers that cover our products signal that they want to renegotiate. Contract manufacturers mention that the competitor is asking about capacity across the industry.",
+           "Inside the company, Sales wants price cuts, R&D wants to speed up our own pill, and Supply worries about losing contract capacity."],
+    nums:[["Share of new patients at risk","10–20%"],["Fill-finish at contract sites","33%"],["Insurers' share of US sales","60%"]],
+    ask:"Is this a price war, a supply war, or both, and where do we act first?",
+    event:"The competitor's pill launches at 30% below our price. It has booked most free contract capacity, and two large insurers reopen their contracts.",
+    insider:{who:"Your contact at a contract manufacturer", text:"The competitor is booking free fill-finish capacity across the industry. Capacity you have not secured may be gone next quarter."},
+    signals:[
+      {id:"A", truth:"T", epi:"fact", kind:"Press release", from:"From: Medicines regulator", text:"Approval is granted for the competitor's oral weight-loss pill, three months ahead of the expected date. The company says launch will follow within weeks."},
+      {id:"B", truth:"T", epi:"fact", kind:"Investor call transcript", from:"Competitor CEO, excerpt", text:"“We will launch at a list price about 30% below the leading injection, and we are securing manufacturing capacity across our partner network to meet demand.”"},
+      {id:"C", truth:"P", epi:"interpretation", kind:"Analyst note", from:"Investment bank, equity research", text:"Trial data suggest the pill is somewhat less effective than injections. Doctors may keep existing patients on injections but start many new patients on the pill."},
+      {id:"D", truth:"N", epi:"rumour", kind:"Anonymous post", from:"Employee forum", text:"“Heard from someone on the top floor: our CEO is about to resign after a board clash over pricing.” No other source has reported this."},
+      {id:"E", truth:"T", epi:"fact", kind:"Letter", from:"From: Large US insurer", text:"In light of new competition and lower-priced alternatives, we wish to reopen our contract on weight-loss drugs this quarter. Please propose dates for negotiation."},
+      {id:"F", truth:"N", epi:"fact", kind:"Trade press", from:"Pharma trade weekly", text:"New EU packaging and labelling rules for medicines will apply from 2030. Industry associations call the timeline demanding but manageable."}]},
+  4: { title:"Squeezed and opened", key:"response", truth:{cx:6, ch:5},
+    paras:["Pressure now comes from several directions. US payers and politicians move on prices. The EU regulator is reviewing the long-term safety of the whole drug class. In several large markets outside the EU and US, our core patents run out this year, which invites local generic versions.",
+           "Each front needs different expertise and different allies. Slack is limited and there are many claims on it."],
+    nums:[["Sales in patent-expiry markets","8%"],["US sales through public payers","40%"],["Time to deliver EU safety data","6 months"]],
+    ask:"Which fronts do we fight on, which do we share with partners, and which do we let go?",
+    event:"Price caps are announced, the EU class-wide safety review starts, and patents lapse abroad. The distributor signs with whoever answers first.",
+    insider:{who:"Your contacts among payers and abroad", text:"The caps are agreed and the EU review is real. The distributor abroad will sign with a generic maker if you wait."},
+    signals:[
+      {id:"A", truth:"T", epi:"fact", kind:"Payer statement", from:"Public payers' joint press release", text:"From next quarter, reimbursement for weight-loss drugs will be capped at a maximum price. Products priced above the cap will be removed from preferred lists."},
+      {id:"B", truth:"T", epi:"fact", kind:"Letter", from:"From: EU medicines regulator", text:"Following reports of rare side effects, we request new long-term safety data for all medicines in this class within six months. We will review the class as a whole."},
+      {id:"C", truth:"T", epi:"fact", kind:"Email", from:"From: CEO of a large distributor in a patent-expiry market", text:"We reach 2,000 pharmacies. We are also talking to generic makers, but would prefer to partner with the originator. We need your answer this quarter."},
+      {id:"D", truth:"P", epi:"interpretation", kind:"Analyst note", from:"Investment bank, equity research", text:"Generic versions in patent-expiry markets will mainly take low-price segments. Premium patients are likely to stay loyal for a year or two."},
+      {id:"E", truth:"N", epi:"rumour", kind:"Rumour", from:"Industry newsletter, unnamed sources", text:"“Sources say the price caps will be lifted next year after a court challenge by industry.” No court filing has been made yet."},
+      {id:"F", truth:"N", epi:"interpretation", kind:"Blog", from:"Health and lifestyle blog", text:"Weight-loss injections are a passing fashion, like low-carb diets in the 2000s. In five years nobody will remember them."}]}
+};
+
+const MOVES = [
+  {id:"bs", name:"Boundary spanner", cost:2, once:true, timing:"Lasting, from next quarter", theory:"A role that links the organization to its environment: it brings information in and represents the organization outward.", game:"From next quarter, your team device shows an Insider card each quarter."},
+  {id:"fc", name:"Forecasting and planning", cost:1, timing:"Once", theory:"Planning and scenario work, used when the environment changes fast and surprises are costly.", game:"Ask one yes/no question about next quarter. The answer is true, but only as useful as your question."},
+  {id:"co", name:"Cooptation", cost:1, timing:"Lasting", theory:"Bringing representatives of outside groups onto a board or advisory panel to gain their support.", game:"Lasting goodwill. It can soften events in which patients, doctors or regulators play a part."},
+  {id:"bu", name:"Buffering", cost:2, timing:"This quarter and next", theory:"Units or stocks that absorb shocks so the core operations can run undisturbed.", game:"Protects against shocks to supply or demand, this quarter and next."},
+  {id:"cj", name:"Contract or joint venture", cost:2, timing:"This quarter and next", theory:"A formal agreement that secures a resource or partner without owning it: a resource-dependence strategy.", game:"Secures the supplier or partner you name, this quarter and next."},
+  {id:"lo", name:"Lobbying or trade association", cost:2, timing:"This quarter and next", theory:"Political activity that tries to shape the environment rather than adapt to it.", game:"Influence over regulation and prices, this quarter and next. If nothing regulatory happens, the slack is gone."},
+  {id:"in", name:"New department + integrator", cost:3, once:true, overhead:true, timing:"Lasting, from next quarter · −1 slack per quarter", theory:"Complexity calls for more specialised departments (differentiation), which then need integrators.", game:"Works from next quarter, but pays off only in quarters where you read complexity as 4 or higher."},
+  {id:"aq", name:"Acquisition", cost:3, once:true, overhead:true, timing:"Lasting, from next quarter · −1 slack per quarter", theory:"Ownership, the strongest linkage, used to secure a resource you depend on. Buying a supplier is vertical integration.", game:"Secures supply permanently from next quarter."}
+];
+const CJ_TARGETS = [["supplier","A second contract manufacturer (supply)"],["distributor","The distributor abroad (market access)"],["other","Someone else"]];
+const FORECASTS = [
+  {id:"f1", text:"Will a competitor's product reach the market next quarter?", ans:{2:"No",3:"Yes",4:"No"}},
+  {id:"f2", text:"Will our supply be at risk next quarter?", ans:{2:"No",3:"Yes",4:"No"}},
+  {id:"f3", text:"Will regulators or payers take binding action against us next quarter?", ans:{2:"No",3:"No",4:"Yes"}},
+  {id:"f4", text:"Will a partner opportunity abroad open next quarter?", ans:{2:"No",3:"No",4:"Yes"}}
+];
+const EPI = [["fact","Fact"],["interpretation","Interpretation"],["rumour","Rumour"]];
+const EPI_DEF = "Fact: a record or first-hand report from a source in a position to know. Interpretation: someone's analysis, opinion or forecast about what facts mean. Rumour: an unverified claim from a source that is unclear or not in a position to know.";
+const TYPES = [["state","State"],["effect","Effect"],["response","Response"]];
+const TYPE_DEF = "State: we cannot tell what is happening or will happen. Effect: we know what is happening, but not what it means for us. Response: we know what is happening and what it means, but not what we can do or what each option would lead to.";
+const QUADS = [["low","Simple and stable: low uncertainty"],["lowmod","Complex and stable: low-moderate uncertainty"],["highmod","Simple and unstable: high-moderate uncertainty"],["high","Complex and unstable: high uncertainty"]];
+
+/* Individual tests: three parallel forms, 8 points each. */
+const FORMS = {
+  A:{ firm:"Nordvind, a Danish maker of wind turbines",
+      sources:[["The company's annual report states that order intake fell 12% last year.","fact"],
+               ["An industry analyst writes that the fall shows the company has lost its technology lead.","interpretation"],
+               ["A post on an investor forum claims the CEO is negotiating a merger. No source is given.","rumour"],
+               ["The Danish Energy Agency's published auction calendar lists two offshore tenders next year.","fact"]],
+      types:[["Managers read conflicting reports about whether the EU will extend support for offshore wind. They cannot tell what will happen.","state"],
+             ["A large Chinese competitor has entered Europe. Managers know this, but cannot tell whether it will affect their premium customers or only low-price tenders.","effect"],
+             ["A key component supplier has gone bankrupt and deliveries will stop. Managers do not know whether to switch supplier, buy the supplier's factory or redesign the part, or what each choice would lead to.","response"]],
+      env:["Nordvind sells to a handful of utility companies under long contracts. Its technology changes slowly, regulation is stable, and it has two competitors it has known for decades.","low"]},
+  B:{ firm:"CityCycle, a bike-sharing company in European cities",
+      sources:[["City council minutes show that the council voted to cut the number of bike-sharing permits from three to two.","fact"],
+               ["A newspaper columnist argues that the vote means cities are turning against micromobility.","interpretation"],
+               ["A taxi driver tells a journalist he has heard that a ride-hailing company is about to buy a competitor.","rumour"],
+               ["The company's own app data show that rides fell 30% in the three coldest weeks of the year.","fact"]],
+      types:[["Several cities are said to be planning new rules for parking shared bikes, but nothing has been published and the reports contradict each other.","state"],
+             ["A new e-scooter operator has launched in two of the company's cities. Managers know this, but cannot tell whether scooters take riders from bikes or bring new riders to shared mobility.","effect"],
+             ["One city will auction its permits next year under published rules. Managers cannot tell whether to bid high, partner with a rival or leave the city, or what each choice would bring.","response"]],
+      env:["CityCycle operates in 14 cities, each with its own rules, competitors, weather and user habits. Rules, competitors and technology change from season to season.","high"]},
+  C:{ firm:"MedLog, a software company selling scheduling systems to hospitals",
+      sources:[["The tender documents published by a Danish region require all bidders to meet a new data-security standard.","fact"],
+               ["A consultant's blog post suggests that the standard is designed to favour large international vendors.","interpretation"],
+               ["A former employee says on social media that a competitor will soon leave the market. Nothing else supports this.","rumour"],
+               ["The company's accounts show that 70% of its revenue comes from three customers.","fact"]],
+      types:[["Managers hear that the health authority may or may not require one shared patient-record system. Signals from the ministry point in both directions.","state"],
+             ["A competitor has launched an AI scheduling tool. Managers know it exists, but cannot tell whether hospitals will see it as a replacement for their product or an add-on.","effect"],
+             ["A large customer demands a faster integration within six months. Managers are unsure whether to build it themselves, license a partner's tool or renegotiate the deadline, and what each would cost.","response"]],
+      env:["MedLog sells to many hospitals, each with its own IT systems, procurement rules, professional groups and data rules. These conditions have hardly changed in ten years.","lowmod"]}
+};
+const BELBIN = ["Plant","Resource Investigator","Co-ordinator","Shaper","Monitor Evaluator","Teamworker","Implementer","Completer Finisher","Specialist"];
+const RATINGS = [["learn","The game helped me understand how organizations read their environment."],["real","The briefings and signals felt realistic."],["team","Our team discussion changed how I read the environment."]];
+const REFLECT = [["misread","In which quarter did you misread the environment most, and what did you rely on?"],["team","Did your team's discussion change your own reading? When, and why?"],["novo","Which real development at Novo does the game remind you of?"]];
+
+/* =====================================================================
+   HELPERS
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const params = new URLSearchParams(location.search);
+const TEST = params.has("test");
+function hash32(str){ let h = 2166136261 >>> 0; for (const ch of String(str)){ h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function rng(seed){ let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function shuffle(arr, r){ const a = arr.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const ALPHA = "ACDEFHJKLMNPRTUVWXY34679";
+const normCode = s => String(s || "").toUpperCase().replace(/[^A-Z0-9-]/g, "");
+function randomCode(n){ const b = new Uint32Array(n); crypto.getRandomValues(b); return [...b].map(x => ALPHA[x % ALPHA.length]).join(""); }
+
+/* The randomization. Each member gets two of the six signals per quarter. Across the four quarters every member
+   receives one clean hand (two true signals), two mixed hands (one true, one partly true or noise) and one noisy
+   hand (no true signal), in a random order that follows from the session code, team code and member number. */
+function deal(session, team, member){
+  const r = rng(hash32(`deal|${session}|${team}|${member}`));
+  const hands = shuffle(["clean","mixed","mixed","noisy"], r), out = {};
+  for (let q = 1; q <= 4; q++){
+    const sig = QUARTERS[q].signals, T = sig.filter(s => s.truth === "T").map(s => s.id), O = sig.filter(s => s.truth !== "T").map(s => s.id);
+    const h = hands[q-1];
+    const cards = h === "clean" ? shuffle(T, r).slice(0, 2) : h === "mixed" ? [shuffle(T, r)[0], shuffle(O, r)[0]] : shuffle(O, r).slice(0, 2);
+    out[q] = { hand:h, cards:shuffle(cards, r) };
+  }
+  return out;
+}
+function formOrder(session, team, member){ return shuffle(["A","B","C"], rng(hash32(`forms|${session}|${team}|${member}`))); }
+function unlockCode(session, team, step){ let h = hash32(`unlock|${session}|${team}|${step}`), s = ""; for (let i = 0; i < 4; i++){ s += ALPHA[h % ALPHA.length]; h = Math.floor(h / ALPHA.length); } return s; }
+const sig = (q, id) => QUARTERS[q].signals.find(s => s.id === id);
+const quad = (cx, ch) => cx >= 4 ? (ch >= 4 ? "high" : "lowmod") : (ch >= 4 ? "highmod" : "low");
+const quadName = k => (QUADS.find(x => x[0] === k) || ["",""])[1];
+const truthWord = t => t === "T" ? "true" : t === "P" ? "partly true" : "noise";
+const errOf = (r, q) => Math.abs(r.cx - QUARTERS[q].truth.cx) + Math.abs(r.ch - QUARTERS[q].truth.ch);
+const baseUrl = () => location.origin + location.pathname;
+
+function seg(name, opts, val){
+  return `<div class="seg" role="radiogroup">${opts.map(([v, l]) => `<label class="${String(val) === String(v) ? "on" : ""}"><input type="radio" name="${esc(name)}" value="${esc(v)}" ${String(val) === String(v) ? "checked" : ""}><span>${esc(l)}</span></label>`).join("")}</div>`;
+}
+const val = name => { const el = document.querySelector(`input[name="${name}"]:checked`); return el ? el.value : null; };
+const nums6 = [1,2,3,4,5,6].map(n => [n, String(n)]);
+
+/* =====================================================================
+   STATE AND SUBMISSION
+   ===================================================================== */
+let S = null;
+const KEY = "rtw-v1";
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+function load(){ try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch(e){ return null; } }
+function sendForm(p){
+  const g = CONFIG.googleForm; if (!g.action || !g.entryId) return;
+  const body = new URLSearchParams(); body.append(g.entryId, JSON.stringify(p));
+  for (const [k, id] of Object.entries(CONFIG.googleFormColumns || {})) if (id) body.append(id, String(p[k] ?? ""));
+  return fetch(g.action, { method:"POST", mode:"no-cors", body }).catch(() => {});
+}
+function send(kind, data){
+  const row = { game:"weather", dataVersion:CONFIG.dataVersion, contentVersion:CONFIG.contentVersion, cohort:CONFIG.cohort, kind,
+                session:S.session, team:S.team, member:S.member ?? null, role:S.role, ts:new Date().toISOString(), ...data };
+  (S.sent = S.sent || []).push(row); save(); sendForm(row);
+  return row;
+}
+function download(){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(S.sent || [], null, 1)], { type:"application/json" }));
+  a.download = `weather-${S.session || "x"}-${S.team || "x"}${S.member ? "-m" + S.member : ""}-${S.role}.json`; a.click();
+}
+
+let qrLib = null;
+function drawQr(el, text){
+  if (!el) return;
+  if (!qrLib) qrLib = new Promise((res, rej) => { const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"; s.onload = () => res(window.QRCode); s.onerror = rej; document.head.appendChild(s); });
+  qrLib.then(Q => { el.innerHTML = ""; new Q(el, { text, width:200, height:200, correctLevel:Q.CorrectLevel.M }); }).catch(() => { el.style.display = "none"; });
+}
+
+/* =====================================================================
+   SHARED PIECES
+   ===================================================================== */
+function briefHTML(q){
+  const d = QUARTERS[q];
+  return `${d.paras.map(p => `<p>${esc(p)}</p>`).join("")}
+    <div class="nums">${d.nums.map(([a, b]) => `<div>${esc(a)}<b>${esc(b)}</b></div>`).join("")}</div>
+    <div class="ask"><b>The board asks:</b> ${esc(d.ask)}</div>`;
+}
+function cardHTML(q, id){
+  const s = sig(q, id);
+  return `<div class="card"><div class="row" style="justify-content:space-between"><span class="kind">${esc(s.kind)}</span><span class="tag">Signal ${esc(s.id)}</span></div>
+    <div class="from">${esc(s.from)}</div><div>${esc(s.text)}</div></div>`;
+}
+function readingInputs(r = {}){
+  return `<label class="block">How complex is the environment right now?</label>${seg("cx", nums6, r.cx)}<div class="ends"><span>Simple: few, similar sectors</span><span>Complex: many, different sectors</span></div>
+    <label class="block">How fast is it changing?</label>${seg("ch", nums6, r.ch)}<div class="ends"><span>Stable</span><span>Unstable</span></div>
+    <label class="block">What is the main uncertainty?</label>${seg("type", TYPES, r.type)}<p class="small muted">${esc(TYPE_DEF)}</p>
+    <label class="block">How confident are you in this reading?</label>${seg("conf", [[1,"1"],[2,"2"],[3,"3"],[4,"4"],[5,"5"]], r.conf)}<div class="ends"><span>Guessing</span><span>Very sure</span></div>`;
+}
+function readReading(){
+  const r = { cx:+val("cx"), ch:+val("ch"), type:val("type"), conf:+val("conf") };
+  return (r.cx && r.ch && r.type && r.conf) ? r : null;
+}
+function testHTML(formId){
+  const f = FORMS[formId];
+  return `<p class="small muted">Answer on your own. This is not graded and has no effect on your exam. The company is <b>${esc(f.firm)}</b>.</p>
+    <h3>1. What kind of claim is each statement?</h3><p class="small muted">${esc(EPI_DEF)}</p>
+    ${f.sources.map(([t], i) => `<p>${esc(t)}</p>${seg("ts" + i, EPI)}`).join("")}
+    <h3>2. What kind of uncertainty do the managers face?</h3><p class="small muted">${esc(TYPE_DEF)}</p>
+    ${f.types.map(([t], i) => `<p>${esc(t)}</p>${seg("tt" + i, TYPES)}`).join("")}
+    <h3>3. How would you describe the company's environment?</h3><p>${esc(f.env[0])}</p>
+    <div class="choices">${QUADS.map(([v, l]) => `<label class="choice"><input type="radio" name="te" value="${v}"> ${esc(l)}</label>`).join("")}</div>`;
+}
+function readTest(formId){
+  const f = FORMS[formId];
+  const a = { sources:f.sources.map((_, i) => val("ts" + i)), types:f.types.map((_, i) => val("tt" + i)), env:val("te") };
+  if (a.sources.includes(null) || a.types.includes(null) || !a.env) return null;
+  const score = a.sources.filter((x, i) => x === f.sources[i][1]).length + a.types.filter((x, i) => x === f.types[i][1]).length + (a.env === f.env[1] ? 1 : 0);
+  return { form:formId, answers:a, score, of:8 };
+}
+function testFeedback(t){
+  const f = FORMS[t.form], mark = (a, k) => a === k ? `<span class="T">✓</span>` : `<span class="N">✗</span> correct: ${esc(k)}`;
+  return `<details><summary>Your answers: ${t.score} of 8 correct</summary><ol>
+    ${f.sources.map(([s, k], i) => `<li>${esc(s)}<br>${mark(t.answers.sources[i], k)}</li>`).join("")}
+    ${f.types.map(([s, k], i) => `<li>${esc(s)}<br>${mark(t.answers.types[i], k)}</li>`).join("")}
+    <li>${esc(f.env[0])}<br>${t.answers.env === f.env[1] ? `<span class="T">✓</span>` : `<span class="N">✗</span> correct: ${esc(quadName(f.env[1]))}`}</li></ol></details>`;
+}
+function consentBlock(name, who){
+  return `<label class="block">Research use</label>
+    <p class="small">The course lecturer studies how students read organizational environments. May ${who} answers and game data be used for research, without names? Your answer has no effect on your grade, and the game works the same either way. To withdraw later, contact ${esc(CONFIG.researchContact)}.</p>
+    ${seg(name, [["yes","Yes, they may be used"],["no","No"]])}`;
+}
+function pathSVG(paths){
+  // paths: [{label, pts:{q:{cx,ch}}, strong}]
+  const W = 300, P = 34, cell = (W - 2 * P) / 6, X = v => P + (v - 0.5) * cell, Y = v => W - P - (v - 0.5) * cell;
+  const grid = [0,1,2,3,4,5,6].map(i => `<line x1="${P + i*cell}" y1="${P}" x2="${P + i*cell}" y2="${W-P}" stroke="currentColor" stroke-opacity="${i===3?0.6:0.15}"/><line x1="${P}" y1="${P + i*cell}" x2="${W-P}" y2="${P + i*cell}" stroke="currentColor" stroke-opacity="${i===3?0.6:0.15}"/>`).join("");
+  const lines = paths.map((p, k) => {
+    const pts = [1,2,3,4].filter(q => p.pts[q]).map(q => [X(p.pts[q].cx) + (p.strong ? 0 : 4), Y(p.pts[q].ch) - (p.strong ? 0 : 4), q]);
+    const col = p.strong ? "var(--accent)" : "#B7791F";
+    return `<polyline points="${pts.map(x => x[0] + "," + x[1]).join(" ")}" fill="none" stroke="${col}" stroke-width="${p.strong ? 3 : 2}" ${p.strong ? "" : 'stroke-dasharray="5 4"'}/>` +
+      pts.map(x => `<circle cx="${x[0]}" cy="${x[1]}" r="9" fill="${col}"/><text x="${x[0]}" y="${x[1] + 4}" text-anchor="middle" font-size="11" fill="#fff">${x[2]}</text>`).join("");
+  }).join("");
+  return `<svg viewBox="0 0 ${W} ${W}" width="100%" style="max-width:360px;color:var(--ink)" role="img" aria-label="Readings plotted against the true path">
+    ${grid}${lines}
+    <text x="${W/2}" y="${W-8}" text-anchor="middle" font-size="12" fill="currentColor">Complexity →</text>
+    <text x="12" y="${W/2}" text-anchor="middle" font-size="12" fill="currentColor" transform="rotate(-90 12 ${W/2})">Change →</text></svg>
+    <p class="small"><span style="color:var(--accent)">●</span> ${esc(paths.find(p => p.strong)?.label || "")} &nbsp; <span style="color:#B7791F">●</span> ${esc(paths.filter(p => !p.strong).map(p => p.label).join(", "))}</p>`;
+}
+
+/* =====================================================================
+   SCORING (team decisions)
+   ===================================================================== */
+function scoreQuarter(q, st, cx){
+  const b = k => st.bought[k] || [];
+  const inPlace = k => b(k).some(x => x < q), now = k => b(k).includes(q), any = k => b(k).some(x => x <= q);
+  const cjAt = (qs, tgt) => (st.cj || []).some(c => qs.includes(c.q) && c.target === tgt);
+  const notes = []; let d = 0, hit = false;
+  const add = (cond, text, v) => { if (cond){ d += v; hit = true; notes.push([text, v]); } };
+  const integ = inPlace("in") && cx >= 4;
+  if (q === 1){
+    add(now("bu"), "Buffering this quarter", 2);
+    add(cjAt([1], "supplier"), "Contract with a second supplier this quarter", 1);
+    if (!hit) add(true, "No protection against the supply shock", -2);
+  }
+  if (q === 2){
+    add(any("co"), "Cooptation in place", 1);
+    add(inPlace("bs"), "Boundary spanner in place", 1);
+    if (now("lo")) notes.push(["Lobbying this quarter: the slack went on a false alarm", 0]);
+    if (!notes.length) notes.push(["No gain and no penalty this quarter", 0]);
+  }
+  if (q === 3){
+    add(b("fc").includes(2), "Forecasting used in quarter 2", 1);
+    add(inPlace("bs"), "Boundary spanner in place", 1);
+    if (inPlace("aq")) add(true, "Acquisition secures capacity", 2); else add(cjAt([2, 3], "supplier"), "Supply contract in quarter 2 or 3", 1);
+    add(integ, "Integrator in effect, and you read complexity as 4 or higher", 1);
+    if (!hit) add(true, "None of these", -2);
+  }
+  if (q === 4){
+    add(b("lo").some(x => x >= 3), "Lobbying in quarter 3 or 4", 2);
+    add(any("co"), "Cooptation in place", 1);
+    add(cjAt([4], "distributor"), "Partnership with the distributor this quarter", 2);
+    add(integ, "Integrator in effect, and you read complexity as 4 or higher", 1);
+    if (!hit) add(true, "None of these", -3);
+  }
+  return { d, notes };
+}
+function readingBonus(path){ return [1,2,3,4].filter(q => path[q] && errOf(path[q], q) <= 2).length; }
+
+/* =====================================================================
+   SCREENS
+   ===================================================================== */
+/* =====================================================================
+   RECORDS FOR THE PORTFOLIO
+   ===================================================================== */
+const moveName = id => (MOVES.find(m => m.id === id) || { name:id }).name;
+function teamSection(){
+  const solo = S.role === "solo", qs = [1,2,3,4].filter(q => S.decisions[q]);
+  const path = Object.fromEntries(qs.map(q => [q, S.decisions[q]])), bonus = readingBonus(path);
+  const members = solo ? [S.member] : Array.from({length:S.n}, (_, i) => i + 1);
+  return `<h2>${solo ? "Your decisions" : "The team's readings and decisions"}</h2>
+    <p>Position from moves <b>${S.pos > 0 ? "+" : ""}${S.pos}</b> · reading bonus <b>+${bonus}</b> · final <b>${S.pos + bonus}</b> · slack left <b>${S.slack}</b></p>
+    ${pathSVG([{label:"True environment", strong:true, pts:Object.fromEntries([1,2,3,4].map(q => [q, QUARTERS[q].truth]))}, {label:solo ? "Your reading" : "Team reading", pts:path}])}
+    <div class="tablewrap"><table><tr><th>Quarter</th><th>${solo ? "You" : "Team"}</th><th>True</th><th>Off by</th><th>Uncertainty (${solo ? "you" : "team"} / designed)</th><th>Moves</th><th>Score</th></tr>
+    ${qs.map(q => { const d = S.decisions[q], t = QUARTERS[q].truth;
+      return `<tr><td>${q}. ${esc(QUARTERS[q].title)}</td><td>${d.cx}/${d.ch}<br><span class="small muted">${esc(quadName(quad(d.cx, d.ch)))}</span></td><td>${t.cx}/${t.ch}<br><span class="small muted">${esc(quadName(quad(t.cx, t.ch)))}</span></td>
+        <td>${errOf(d, q)}</td><td>${esc(d.type)} / ${esc(QUARTERS[q].key)}</td><td>${d.moves.length ? d.moves.map(moveName).map(esc).join("<br>") : "None"}</td><td>${S.results[q].d > 0 ? "+" : ""}${S.results[q].d}</td></tr>`; }).join("")}</table></div>
+    ${qs.map(q => { const d = S.decisions[q], fq = d.fq ? FORECASTS.find(f => f.id === d.fq) : null;
+      return `<div class="q"><h3>Quarter ${q}: ${esc(QUARTERS[q].title)}</h3>
+        <p><b>Why:</b> ${esc(d.why)}</p>
+        ${d.cjTarget ? `<p><b>Contract or joint venture with:</b> ${esc((CJ_TARGETS.find(c => c[0] === d.cjTarget) || ["",d.cjTarget])[1])}</p>` : ""}
+        ${fq ? `<p><b>Forecast:</b> ${esc(fq.text)} Answer: ${esc(fq.ans[q + 1])}.</p>` : ""}
+        ${solo ? "" : `<p><b>Disagreement:</b> ${d.disagree === "yes" ? "yes. " + esc(d.disNote) : "no"}</p>`}
+        <p><b>What happened:</b> ${esc(QUARTERS[q].event)}</p>
+        <p><b>Scoring:</b> ${S.results[q].notes.map(([t, v]) => `${esc(t)} (${v > 0 ? "+" : ""}${v})`).join("; ")}</p>
+        <p><b>Signals held${solo ? "" : " by each member"}:</b><br>${members.map(m => `${solo ? "" : "Member " + m + ": "}${deal(S.session, S.team, m)[q].cards.map(id => `${esc(id)} ${esc(sig(q, id).kind.toLowerCase())} (${truthWord(sig(q, id).truth)})`).join(", ")}`).join("<br>")}</p></div>`; }).join("")}`;
+}
+function memberSection(){
+  const qs = [1,2,3,4].filter(q => S.readings[q]);
+  return `<h2>Your own readings</h2>
+    ${pathSVG([{label:"True environment", strong:true, pts:Object.fromEntries([1,2,3,4].map(q => [q, QUARTERS[q].truth]))}, {label:"Your readings", pts:Object.fromEntries(qs.map(q => [q, S.readings[q]]))}])}
+    <div class="tablewrap"><table><tr><th>Quarter</th><th>You</th><th>True</th><th>Off by</th><th>Uncertainty (you / designed)</th><th>Confidence</th><th>Your signals: your judgment → what it was</th></tr>
+    ${qs.map(q => { const r = S.readings[q], t = QUARTERS[q].truth;
+      return `<tr><td>${q}. ${esc(QUARTERS[q].title)}</td><td>${r.cx}/${r.ch}</td><td>${t.cx}/${t.ch}</td><td>${errOf(r, q)}</td><td>${esc(r.type)} / ${esc(QUARTERS[q].key)}</td><td>${r.conf} of 5</td>
+        <td>${r.cards.map(c => `${esc(c.id)} ${esc(sig(q, c.id).kind.toLowerCase())}: you said ${esc(c.label)}, weight ${["none","some","a lot"][c.weight]} → designed as ${esc(c.epi)}, ${truthWord(c.truth)}`).join("<br>")}</td></tr>`; }).join("")}</table></div>
+    ${S.post && S.post.reflection ? `<h2>Your reflections</h2>${REFLECT.map(([k, t]) => `<p><b>${esc(t)}</b><br>${esc(S.post.reflection[k] || "")}</p>`).join("")}` : ""}
+    ${S.pre || S.post ? `<p>Warm-up test: ${S.pre ? S.pre.score + " of 8" : "–"} · final test: ${S.post ? S.post.score + " of 8" : "–"}</p>` : ""}`;
+}
+function recordHTML(){
+  const kind = S.role === "team" ? "Team record" : "Personal record";
+  return `<div class="record"><h1>Reading the Weather · ${kind}</h1>
+    <p class="muted">Session ${esc(S.session)} · team ${esc(S.team)}${S.role === "member" ? " · member " + S.member : ""}${S.role === "solo" ? " · played alone" : ""}${S.role === "team" ? " · " + S.n + " players" : ""} · ${esc(CONFIG.cohort)} · ${new Date().toLocaleDateString("en-GB")}</p>
+    ${S.decisions && Object.keys(S.decisions).length ? teamSection() : ""}
+    ${S.readings && Object.keys(S.readings).length ? memberSection() : ""}
+    <h2>For your portfolio</h2>
+    <p>Put this record in an appendix: appendices do not count toward the character limit.${S.role === "member" ? " Your team's record, with the team's readings, moves and reasons, is on the team device; ask whoever saved it to share it." : ""}</p>
+    <p><b>Suggested analysis.</b> ${esc(CONFIG.portfolioPrompt)}</p>
+    <p class="small muted">The scenario is fictionalised. Events are inspired by developments in the market for weight-loss drugs and are not claims about Novo Nordisk.</p></div>`;
+}
+function saveRecord(){
+  const style = document.querySelector("style").outerHTML;
+  const doc = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Reading the Weather record</title>${style}</head><body><main>${recordHTML()}</main></body></html>`;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([doc], { type:"text/html" }));
+  a.download = `weather-record-${S.session}-${S.team}${S.role === "member" ? "-m" + S.member : ""}.html`; a.click();
+}
+
+const app = $("#app");
+function render(){
+  const html = SCREENS[S ? S.screen : "start"]();
+  app.innerHTML = html + footer();
+  window.scrollTo(0, 0);
+  if (S && S.screen === "lobby") drawQr($("#qr"), joinLink());
+  if (S && S.screen === "decide") updateMoves();
+  const f = app.querySelector("[autofocus]"); if (f) f.focus();
+}
+function footer(){
+  let t = "";
+  if (TEST && S && S.session && S.team){
+    t = `<div class="testbar">Test mode · unlock codes: ${["r1","r2","r3","r4"].map(k => `${k} <b>${unlockCode(S.session, S.team, k)}</b>`).join(" · ")}</div>`;
+  }
+  return `${t}<div class="footer">${S ? `<button class="btn link" data-act="download">Download this device's data</button> <button class="btn link" data-act="reset">Reset this device</button>` : ""}</div>`;
+}
+const joinLink = () => `${baseUrl()}?s=${encodeURIComponent(S.session)}&t=${encodeURIComponent(S.team)}&n=${S.n}`;
+
+const SCREENS = {
+  start(){
+    return `<h1>Reading the Weather</h1>
+      <p class="muted">A game about reading organizational environments. You are Novo's executive team for four quarters.</p>
+      <div class="panel"><h2>How are you playing?</h2><div class="choices">
+        <button class="btn choice" data-act="newTeam"><b>Team device</b>One laptop or tablet per team. It shows the briefings and records the team's decisions.</button>
+        <button class="btn choice" data-act="newMember"><b>My phone</b>Join your team. You read your own signals and record your own reading.</button>
+        <button class="btn choice" data-act="newSolo"><b>Play alone</b>One device does both: your own reading and the decisions.</button>
+        <button class="btn choice" data-act="newRetest"><b>Follow-up test</b>Later in the course, when your lecturer asks you to.</button>
+      </div></div>`;
+  },
+
+  /* ---------- team device ---------- */
+  teamSetup(){
+    return `<h1>Team device</h1><div class="panel">
+      <label class="block" for="sess">Session code (from your lecturer's screen)</label><input type="text" id="sess" value="${esc(S.session || params.get("s") || "")}" autocomplete="off" autofocus>
+      <label class="block">How many of you are playing today on this team?</label>${seg("n", Array.from({length:CONFIG.maxMembers}, (_, i) => [i + 1, String(i + 1)]), S.n)}
+      <p class="small muted">Everyone needs their own phone. If you are on your own, choose "Play alone" on the start screen instead.</p>
+      <div class="err" id="err"></div><button class="btn primary" data-act="teamCreate">Create our team</button></div>`;
+  },
+  lobby(){
+    return `<h1>Team ${esc(S.team)}</h1><div class="panel"><h2>Everyone joins on their phone</h2>
+      <div class="row" style="align-items:flex-start;gap:20px"><div class="qr" id="qr" aria-label="QR code with the join link"></div>
+      <div style="flex:1;min-width:220px"><ol>
+        <li>Scan the code, or open <b>${esc(baseUrl())}</b>, choose "My phone" and type the session <b>${esc(S.session)}</b> and team <b>${esc(S.team)}</b>.</li>
+        <li>Each of you picks a different member number: ${Array.from({length:S.n}, (_, i) => `<b>${i + 1}</b>`).join(", ")}.</li>
+        <li>Answer the research question and the short warm-up test on your phone (about 5 minutes).</li></ol>
+        <p class="big">${esc(S.team)}</p></div></div>
+      <details><summary>How a quarter works</summary><ol>
+        <li><b>Briefing.</b> This device shows the briefing. Read it aloud.</li>
+        <li><b>Individual reading.</b> Each of you reads your own two signals on your phone, judges them, rates the environment and locks your reading. Do not show your screen to the others yet.</li>
+        <li><b>Team discussion.</b> Read your signals aloud, agree on a team reading and choose up to two moves on this device. Then each of you answers one short question on your phone.</li>
+        <li><b>Reveal.</b> This device shows what happened and a code. Type the code on your phones to see whether your own signals were true.</li></ol></details>
+      <button class="btn primary" data-act="teamStart">Everyone has finished the warm-up: start quarter 1</button></div>`;
+  },
+  brief(){
+    const q = S.q, ins = insiderFor(q);
+    return `<p class="tag">Quarter ${q} of 4 · team ${esc(S.team)}</p><h1>${esc(QUARTERS[q].title)}</h1>
+      ${statsHTML()}
+      <div class="panel"><h2>Briefing</h2>${briefHTML(q)}</div>
+      <div class="panel"><h2>Now: individual reading, about 4 minutes</h2>
+        <p>Read the briefing aloud. Then each of you opens quarter ${q} on your phone, judges your two signals, rates the environment and locks your reading. Keep your phone to yourself until everyone has locked.</p>
+        ${ins ? `<p class="small muted">Your boundary spanner has sent an Insider card. You will see it in the team discussion.</p>` : ""}
+        <button class="btn primary" data-act="toDecide">Everyone has locked: start the team discussion</button></div>`;
+  },
+  decide(){ return decideHTML(false); },
+  reveal(){
+    const q = S.q, res = S.results[q], dec = S.decisions[q];
+    const members = S.role === "solo" ? [S.member] : Array.from({length:S.n}, (_, i) => i + 1);
+    const fq = dec.fq ? FORECASTS.find(f => f.id === dec.fq) : null;
+    return `<p class="tag">Quarter ${q} of 4 · reveal</p><h1>What happened</h1>
+      <div class="panel"><p style="font-size:1.1rem"><b>${esc(QUARTERS[q].event)}</b></p>
+      <table>${res.notes.map(([t, v]) => `<tr><td>${esc(t)}</td><td style="text-align:right;white-space:nowrap"><b>${v > 0 ? "+" : ""}${v}</b></td></tr>`).join("")}</table>
+      ${statsHTML()}
+      ${fq ? `<p><b>Your forecast.</b> ${esc(fq.text)} Answer about quarter ${q + 1}: <b>${esc(fq.ans[q + 1])}</b>.</p>` : ""}</div>
+      <div class="panel"><h2>Which signals were true?</h2><table><tr><th>Member</th><th>Signals</th></tr>
+      ${members.map(m => `<tr><td>${m}</td><td>${deal(S.session, S.team, m)[q].cards.map(id => `${esc(id)} ${esc(sig(q, id).kind.toLowerCase())}: <span class="${sig(q, id).truth}">${truthWord(sig(q, id).truth)}</span>`).join("<br>")}</td></tr>`).join("")}</table>
+      <p class="small muted">Talk about it: which signal did your team trust, and was that right?</p></div>
+      ${S.role === "solo" ? "" : `<div class="panel"><h2>Code for your phones</h2><p class="big">${unlockCode(S.session, S.team, "r" + q)}</p><p class="small">Type it on your phones to see your own signals' truth${q < 4 ? " and open quarter " + (q + 1) : " and the final test"}.</p></div>`}
+      <div class="panel"><button class="btn primary" data-act="nextQuarter">${q < 4 ? "Go to quarter " + (q + 1) : "See how you did"}</button></div>`;
+  },
+  submitted(){
+    return `<p class="tag">Quarter ${S.q} of 4</p><h1>Decision saved</h1>
+      <div class="panel"><p>Before the reveal, each of you answers one question on your phone: <b>whose view shaped the team's reading most?</b> Answer on your own, without discussing it.</p>
+      <button class="btn primary" data-act="toReveal">Everyone has answered: reveal what happened</button></div>`;
+  },
+  teamEnd(){
+    const path = Object.fromEntries([1,2,3,4].map(q => [q, S.decisions[q]]));
+    const bonus = readingBonus(path);
+    return `<h1>How did you read the weather?</h1>
+      <div class="panel"><div class="stats"><div class="stat">Position from moves<b>${S.pos > 0 ? "+" : ""}${S.pos}</b></div><div class="stat">Reading bonus<b>+${bonus}</b></div><div class="stat">Final<b>${S.pos + bonus}</b></div></div>
+      <p class="small muted">The reading bonus gives +1 for each quarter in which your reading was within 2 points of the true environment (complexity and change differences added).</p>
+      ${pathSVG([{label:"True environment", strong:true, pts:Object.fromEntries([1,2,3,4].map(q => [q, QUARTERS[q].truth]))}, {label:S.role === "solo" ? "Your reading" : "Your team's reading", pts:path}])}
+      <div class="tablewrap"><table><tr><th>Quarter</th><th>${S.role === "solo" ? "You" : "Team"}</th><th>True</th><th>Off by</th><th>Main uncertainty (yours / designed)</th></tr>
+      ${[1,2,3,4].map(q => `<tr><td>${q}</td><td>${path[q].cx}/${path[q].ch}</td><td>${QUARTERS[q].truth.cx}/${QUARTERS[q].truth.ch}</td><td>${errOf(path[q], q)}</td><td>${esc(path[q].type)} / ${esc(QUARTERS[q].key)}</td></tr>`).join("")}</table></div></div>
+      ${S.role === "solo" ? "" : `<div class="panel">${consentBlock("tconsent", "your team's")}<p class="small muted">Answer for the whole team. Choose yes only if everyone agrees.</p>
+        <div class="err" id="err"></div><button class="btn primary" data-act="teamFinal">Submit the team's result</button></div>`}
+      ${S.role === "solo" ? `<div class="panel"><button class="btn primary" data-act="soloToPost">Go to the final test</button></div>` : ""}`;
+  },
+  teamDone(){
+    return `<h1>Thank you, team ${esc(S.team)}</h1><div class="panel"><p>Your result is ${CONFIG.googleForm.action ? "sent to your lecturer" : "saved on this device"}. Each of you finishes the final test on your phone.</p>
+      <p>Save the team record now: it holds your readings, moves, reasons and the signals each of you held, for your portfolio. Share it with the whole team.</p>
+      <button class="btn primary" data-act="openRecord">Open the team record</button></div>`;
+  },
+
+  /* ---------- member phone ---------- */
+  memberJoin(){
+    return `<h1>Join your team</h1><div class="panel">
+      <label class="block" for="sess">Session code</label><input type="text" id="sess" value="${esc(S.session || params.get("s") || "")}" autocomplete="off">
+      <label class="block" for="tm">Team code (on your team's screen)</label><input type="text" id="tm" value="${esc(S.team || params.get("t") || "")}" autocomplete="off">
+      <label class="block">Your member number (each of you picks a different one)</label>${seg("mem", Array.from({length:S.teamN || CONFIG.maxMembers}, (_, i) => [i + 1, String(i + 1)]), S.member)}
+      <div class="err" id="err"></div><button class="btn primary" data-act="memberJoin">Join</button></div>`;
+  },
+  consent(){
+    return `<h1>Before you start</h1><div class="panel">
+      ${consentBlock("consent", "your")}
+      <label class="block">Have you played this game before?</label>${seg("played", [["no","No"],["yes","Yes"]])}
+      <label class="block">How closely have you followed news about Novo Nordisk in the past year?</label>${seg("news", [["0","Not at all"],["1","A little"],["2","Closely"]])}
+      <label class="block" for="belbin">Your main Belbin role from the test in week 1 (optional)</label>
+      <select id="belbin"><option value="">I don't know or prefer not to say</option>${BELBIN.map(b => `<option>${esc(b)}</option>`).join("")}</select>
+      <div class="err" id="err"></div><button class="btn primary" data-act="consentNext">Continue to the warm-up</button></div>`;
+  },
+  pre(){
+    return `<h1>Warm-up</h1><div class="panel">${testHTML(S.forms[0])}<div class="err" id="err"></div><button class="btn primary" data-act="preDone">Submit the warm-up</button></div>`;
+  },
+  wait(){
+    return `<h1>Quarter ${S.q}</h1><div class="panel"><p>Wait until your team device shows the briefing for quarter ${S.q}. Then open your signals.</p>
+      <button class="btn primary" data-act="openQuarter">Open my signals for quarter ${S.q}</button></div>`;
+  },
+  read(){
+    const q = S.q, d = S.deal[q];
+    return `<p class="tag">Quarter ${q} of 4 · your own reading</p><h1>${esc(QUARTERS[q].title)}</h1>
+      <div class="panel"><details ${S.role === "solo" ? "open" : ""}><summary>The briefing</summary>${briefHTML(q)}</details>${S.role === "solo" ? "" : `<p class="ask"><b>The board asks:</b> ${esc(QUARTERS[q].ask)}</p>`}</div>
+      <div class="panel"><h2>Your two signals</h2><p class="small muted">${S.role === "solo" ? "" : "Only you see these. "}Judge each one before you rate the environment.</p><p class="small muted">${esc(EPI_DEF)}</p>
+      ${d.cards.map(id => cardHTML(q, id) + `<label class="block">What kind of claim is this?</label>${seg("lab_" + id, EPI)}<label class="block">How much weight do you give it?</label>${seg("w_" + id, [["0","None"],["1","Some"],["2","A lot"]])}`).join("")}
+      </div>
+      <div class="panel"><h2>Your reading</h2>${readingInputs()}<div class="err" id="err"></div>
+      <button class="btn primary" data-act="lock">Lock my reading</button><p class="small muted">You cannot change it afterwards.</p></div>`;
+  },
+  locked(){
+    const q = S.q, r = S.readings[q];
+    return `<p class="tag">Quarter ${q} of 4 · team discussion</p><h1>Your reading is locked</h1>
+      <div class="panel"><p>You read the environment as <b>${r.cx}/${r.ch}</b> (complexity/change), with <b>${esc(r.type)}</b> uncertainty. Now join the discussion: read your signals aloud.</p>
+      ${S.deal[q].cards.map(id => cardHTML(q, id)).join("")}</div>
+      <div class="panel"><h2>When your team has submitted its decision</h2>
+      <p>Before the reveal: whose view shaped the team's reading most this quarter?</p>
+      ${seg("inf", [...Array.from({length:S.teamN || CONFIG.maxMembers}, (_, i) => [i + 1, "Member " + (i + 1) + (i + 1 === S.member ? " (you)" : "")]), ["0","No one: it was shared"]], (S.influence || {})[q])}
+      <p class="small muted">Answer honestly; nobody in your team sees your answer.</p></div>
+      <div class="panel"><label class="block" for="code">Code from your team device after the reveal</label><input type="text" id="code" autocomplete="off" inputmode="text" style="text-transform:uppercase;font-size:1.4rem;letter-spacing:.15em">
+      <div class="err" id="err"></div><button class="btn primary" data-act="unlock">Show what happened</button></div>`;
+  },
+  feedback(){
+    const q = S.q, r = S.readings[q];
+    return `<p class="tag">Quarter ${q} of 4 · feedback</p><h1>What happened</h1>
+      <div class="panel"><p><b>${esc(QUARTERS[q].event)}</b></p>
+      <table><tr><th>Your signal</th><th>Your judgment</th><th>It was</th></tr>
+      ${r.cards.map(c => `<tr><td>${esc(c.id)} ${esc(sig(q, c.id).kind.toLowerCase())}</td><td>${esc(c.label)}, weight ${["none","some","a lot"][c.weight]}</td><td class="${c.truth}">${truthWord(c.truth)}</td></tr>`).join("")}</table>
+      <p class="small muted">The true environment for each quarter is revealed at the end of the game.</p></div>
+      <div class="panel"><button class="btn primary" data-act="afterFeedback">${q < 4 ? "Go to quarter " + (q + 1) : "Go to the final test"}</button></div>`;
+  },
+  post(){
+    return `<h1>Final test</h1><div class="panel">${testHTML(S.forms[1])}</div>
+      <div class="panel"><h2>Looking back</h2>${REFLECT.map(([k, t]) => `<label class="block" for="rf_${k}">${esc(t)}</label><textarea id="rf_${k}"></textarea>`).join("")}
+      <h3>How much do you agree?</h3>${RATINGS.map(([k, t]) => `<p>${esc(t)}</p>${seg("rt_" + k, [[1,"1"],[2,"2"],[3,"3"],[4,"4"],[5,"5"]])}<div class="ends"><span>Disagree</span><span>Agree</span></div>`).join("")}
+      <div class="err" id="err"></div><button class="btn primary" data-act="postDone">Submit</button></div>`;
+  },
+  memberDone(){
+    const rows = [1,2,3,4].filter(q => S.readings[q]);
+    const labelled = rows.flatMap(q => S.readings[q].cards), right = labelled.filter(c => c.label === c.epi).length;
+    return `<h1>Thank you</h1>
+      <div class="panel"><h2>Your readings against the true environment</h2>
+      ${pathSVG([{label:"True environment", strong:true, pts:Object.fromEntries([1,2,3,4].map(q => [q, QUARTERS[q].truth]))}, {label:"Your readings", pts:Object.fromEntries(rows.map(q => [q, S.readings[q]]))}])}
+      <table><tr><th>Quarter</th><th>You</th><th>True</th><th>Off by</th></tr>${rows.map(q => `<tr><td>${q}</td><td>${S.readings[q].cx}/${S.readings[q].ch}</td><td>${QUARTERS[q].truth.cx}/${QUARTERS[q].truth.ch}</td><td>${errOf(S.readings[q], q)}</td></tr>`).join("")}</table>
+      <p>You classified <b>${right} of ${labelled.length}</b> signals as the kind of claim they were designed to be.</p></div>
+      <div class="panel"><h2>Your tests</h2><p>Warm-up: ${S.pre ? S.pre.score : "–"} of 8 · Final: ${S.post ? S.post.score : "–"} of 8</p>${S.pre ? testFeedback(S.pre) : ""}${S.post ? testFeedback(S.post) : ""}
+      <p class="small muted">${CONFIG.googleForm.action ? "Your answers are sent to your lecturer." : "Your answers are saved on this phone. Download them below if your lecturer asks for them."}</p></div>
+      <div class="panel"><h2>For your portfolio</h2><p>Save your personal record as a PDF or file. It holds your readings, your signals and what they turned out to be, and your reflections.</p>
+      <button class="btn primary" data-act="openRecord">Open my record</button></div>`;
+  },
+
+  /* ---------- follow-up test ---------- */
+  retest(){
+    return `<h1>Follow-up test</h1><div class="panel">
+      <p class="small muted">If you played on this phone, your codes are filled in. Otherwise type them if you remember them; you can also leave them empty.</p>
+      <div class="row"><div style="flex:1;min-width:120px"><label class="block" for="sess">Session</label><input type="text" id="sess" value="${esc(S.session || "")}"></div>
+      <div style="flex:1;min-width:120px"><label class="block" for="tm">Team</label><input type="text" id="tm" value="${esc(S.team || "")}"></div>
+      <div style="flex:1;min-width:120px"><label class="block" for="mem">Member number</label><input type="text" id="mem" value="${esc(S.member || "")}" inputmode="numeric"></div></div>
+      ${consentBlock("consent", "your")}</div>
+      <div class="panel">${testHTML(S.retestForm)}<div class="err" id="err"></div><button class="btn primary" data-act="retestDone">Submit</button></div>`;
+  },
+  record(){
+    return `<div class="row noprint" style="margin-bottom:8px"><button class="btn primary" data-act="print">Print or save as PDF</button><button class="btn" data-act="saveRecord">Save as a file</button><button class="btn" data-act="back">Back</button></div>
+      <div class="panel">${recordHTML()}</div>`;
+  },
+  retestDone(){
+    return `<h1>Thank you</h1><div class="panel"><p>Your follow-up is ${CONFIG.googleForm.action ? "sent" : "saved on this device"}.</p>${testFeedback(S.retest)}</div>`;
+  }
+};
+
+function insiderFor(q){ return q > 1 && QUARTERS[q].insider && (S.bought.bs || []).some(x => x < q) ? QUARTERS[q].insider : null; }
+function statsHTML(){ return `<div class="stats"><div class="stat">Slack<b>${S.slack}</b></div><div class="stat">Position<b>${S.pos > 0 ? "+" : ""}${S.pos}</b></div></div>`; }
+
+function decideHTML(){
+  const q = S.q, solo = S.role === "solo", ins = insiderFor(q), owned = id => (S.bought[id] || []).length > 0;
+  return `<p class="tag">Quarter ${q} of 4 · ${solo ? "your decisions" : "team discussion"}</p><h1>${esc(QUARTERS[q].title)}</h1>
+    ${statsHTML()}
+    ${ins ? `<div class="card insider"><div class="kind">Insider card</div><div class="from">${esc(ins.who)}</div><div>${esc(ins.text)}</div></div>` : ""}
+    ${solo ? "" : `<div class="panel"><p class="ask" style="margin-top:0"><b>The board asks:</b> ${esc(QUARTERS[q].ask)}</p>
+      <details><summary>A way to run the discussion (suggested)</summary><ol>
+        <li><b>Sort the evidence.</b> Each of you reads your signals aloud. Who says it, how would they know, what do they gain?</li>
+        <li><b>Map the environment.</b> Which sectors are involved: customers, competitors, suppliers, regulators, society? How fast is each moving?</li>
+        <li><b>Name what you don't know.</b> State, effect or response?</li>
+        <li><b>Put two options on the table,</b> one of them "do nothing". What does each cost now and later?</li>
+        <li><b>Pre-mortem.</b> Imagine the move failed next quarter. Why?</li>
+        <li><b>Decide.</b> The CEO hears everyone, then decides.</li></ol></details>
+      <details><summary>Roles (optional)</summary><ul>
+        <li><b>CEO</b> chairs and decides. Asks: what will we tell the board next quarter?</li>
+        <li><b>CFO</b> guards the slack. Asks: what can we not afford later if we spend this now?</li>
+        <li><b>Head of Product Supply</b> keeps product flowing. Asks: if one site fails tomorrow, what happens?</li>
+        <li><b>Head of Public Affairs</b> handles regulators, payers and patient groups. Asks: who outside can make or break this?</li>
+        <li><b>Head of Strategy and Intelligence</b> watches competitors and trends. Asks: what would surprise us most?</li></ul></details></div>
+    <div class="panel"><h2>The team's reading</h2>${readingInputs()}</div>`}
+    <div class="panel"><h2>Moves</h2><p class="small muted">Up to ${CONFIG.maxMoves} moves, paid from slack. You have <b>${S.slack}</b>. Doing nothing is allowed.</p>
+      ${MOVES.map(m => `<label class="move"><input type="checkbox" name="mv" value="${m.id}" ${m.once && owned(m.id) ? "disabled" : ""}>
+        <span style="flex:1"><b>${esc(m.name)}</b> <span class="cost">· ${m.cost} slack</span> <span class="small muted">· ${esc(m.timing)}</span><br>
+        <span class="small mvgame">${m.once && owned(m.id) ? "Already in place." : esc(m.game)}</span>
+        <details class="small" style="border:none;padding:2px 0;margin:0"><summary style="font-weight:400">In theory</summary>${esc(m.theory)}</details></span></label>
+        ${m.id === "cj" ? `<div class="sub" id="cjbox" hidden><label class="block" for="cjt">With whom?</label><select id="cjt"><option value="">Choose</option>${CJ_TARGETS.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("")}</select></div>` : ""}
+        ${m.id === "fc" ? `<div class="sub" id="fcbox" hidden><label class="block" for="fq">Your question about next quarter</label><select id="fq"><option value="">Choose</option>${FORECASTS.map(f => `<option value="${f.id}">${esc(f.text)}</option>`).join("")}</select></div>` : ""}`).join("")}
+      <p id="spend" class="small"></p>
+      <label class="block" for="why">Why? Name a concept and what you expect the move${solo ? "" : "s"} to protect you against</label><textarea id="why"></textarea>
+      ${solo ? "" : `<label class="block">Did the team disagree about the reading or the moves?</label>${seg("dis", [["no","No"],["yes","Yes"]])}<textarea id="disnote" placeholder="If yes: about what, and how did you decide?"></textarea>`}
+      <div class="err" id="err"></div><button class="btn primary" data-act="decide">${solo ? "Decide" : "Submit the team's decision"}</button></div>`;
+}
+function updateMoves(){
+  const sel = $$('input[name="mv"]:checked').map(x => x.value), cost = sel.reduce((a, id) => a + MOVES.find(m => m.id === id).cost, 0);
+  const cj = $("#cjbox"), fc = $("#fcbox");
+  if (cj) cj.hidden = !sel.includes("cj");
+  if (fc) fc.hidden = !sel.includes("fc");
+  const sp = $("#spend");
+  if (sp) sp.innerHTML = sel.length ? `Chosen: ${sel.length} move${sel.length > 1 ? "s" : ""}, ${cost} slack of ${S.slack}.${cost > S.slack ? ' <span class="N">Not enough slack.</span>' : ""}${sel.length > CONFIG.maxMoves ? ' <span class="N">Too many moves.</span>' : ""}` : "No moves chosen: you keep your slack.";
+  if (S.q === 4 && fc){ const box = $('input[name="mv"][value="fc"]'); if (box){ box.disabled = true; box.closest(".move").querySelector(".mvgame").textContent = "Not available in the last quarter."; } }
+}
+
+/* =====================================================================
+   ACTIONS
+   ===================================================================== */
+function err(t){ const e = $("#err"); if (e) e.textContent = t; return false; }
+function go(screen){ S.screen = screen; save(); render(); }
+function newTeamState(role){ return { role, screen:"", session:"", team:"", n:null, q:1, slack:CONFIG.startSlack, pos:0, bought:{}, cj:[], decisions:{}, results:{}, sent:[] }; }
+function initMember(session, team, member){
+  S.session = session; S.team = team; S.member = member;
+  S.deal = deal(session, team, member); S.forms = formOrder(session, team, member); S.readings = S.readings || {}; S.q = 1;
+}
+const ACT = {
+  download,
+  openRecord(){ S.prevScreen = S.screen; go("record"); },
+  back(){ go(S.prevScreen || "start"); },
+  print(){ window.print(); },
+  saveRecord, reset(){ if (confirm("Reset this device? Unsent answers on it will be lost.")){ localStorage.removeItem(KEY); S = null; history.replaceState(null, "", baseUrl()); render(); } },
+  newTeam(){ S = newTeamState("team"); go("teamSetup"); },
+  newMember(){ S = { role:"member", screen:"memberJoin", sent:[] }; go("memberJoin"); },
+  newSolo(){ S = newTeamState("solo"); S.member = 1; go("soloSetup"); },
+  newRetest(){
+    const prev = load();
+    S = { role:"retest", screen:"retest", sent:[], session:prev?.session || "", team:prev?.team || "", member:prev?.member || "", priorConsent:prev?.consent || null };
+    S.retestForm = (prev?.forms && prev.forms[2]) || "C"; go("retest");
+  },
+  teamCreate(){
+    const s = normCode($("#sess").value), n = +val("n");
+    if (!s) return err("Type the session code from your lecturer's screen.");
+    if (!n) return err("Choose how many of you are playing.");
+    S.session = s; S.n = n; S.team = randomCode(3); send("teamstart", { n }); go("lobby");
+  },
+  teamStart(){ S.q = 1; S.slackStart = { 1:S.slack }; go("brief"); },
+  toDecide(){ S.tDecide = Date.now(); go("decide"); },
+  toReveal(){ go("reveal"); },
+  decide(){
+    const q = S.q, solo = S.role === "solo";
+    const r = solo ? S.readings[q] : readReading();
+    if (!r) return err("Rate complexity, change, the main uncertainty and your confidence.");
+    const moves = $$('input[name="mv"]:checked').map(x => x.value);
+    const cost = moves.reduce((a, id) => a + MOVES.find(m => m.id === id).cost, 0);
+    if (moves.length > CONFIG.maxMoves) return err(`Choose at most ${CONFIG.maxMoves} moves.`);
+    if (cost > S.slack) return err("You do not have enough slack for these moves.");
+    const cjt = moves.includes("cj") ? $("#cjt").value : "", fq = moves.includes("fc") ? $("#fq").value : "";
+    if (moves.includes("cj") && !cjt) return err("Choose whom the contract or joint venture is with.");
+    if (moves.includes("fc") && !fq) return err("Choose your forecasting question.");
+    const why = $("#why").value.trim();
+    if (why.length < 15) return err("Write a sentence on why: name a concept and what you expect.");
+    const dis = solo ? null : val("dis");
+    if (!solo && !dis) return err("Say whether the team disagreed.");
+    if (!confirm(moves.length ? "Submit these moves? You cannot change them afterwards." : "Submit without any moves?")) return;
+    for (const m of moves) (S.bought[m] = S.bought[m] || []).push(q);
+    if (cjt) S.cj.push({ q, target:cjt });
+    const slackBefore = S.slack; S.slack -= cost;
+    const res = scoreQuarter(q, S, r.cx); S.pos += res.d;
+    S.decisions[q] = { cx:r.cx, ch:r.ch, type:r.type, conf:r.conf, moves, cjTarget:cjt || null, fq:fq || null, why, disagree:dis, disNote:solo ? "" : $("#disnote").value.trim() };
+    S.results[q] = res;
+    send("team", { q, n:solo ? 1 : S.n, solo, ...S.decisions[q], insider:!!insiderFor(q), slackStart:slackBefore, cost, slackEnd:S.slack, delta:res.d, notes:res.notes, position:S.pos,
+                   secDecide:S.tDecide ? Math.round((Date.now() - S.tDecide) / 1000) : null });
+    go(solo ? "reveal" : "submitted");
+  },
+  nextQuarter(){
+    if (S.q >= 4) return go("teamEnd");
+    S.q++;
+    const over = ["in","aq"].filter(k => (S.bought[k] || []).some(x => x < S.q)).length;
+    S.slack = Math.max(0, S.slack + CONFIG.income - over);
+    if (S.role === "solo"){ S.screen = "read"; S.tRead = Date.now(); save(); return render(); }
+    go("brief");
+  },
+  teamFinal(){
+    const c = val("tconsent"); if (!c) return err("Answer the question on research use.");
+    const path = Object.fromEntries([1,2,3,4].map(q => [q, { cx:S.decisions[q].cx, ch:S.decisions[q].ch, type:S.decisions[q].type }]));
+    S.consent = c; send("teamfinal", { n:S.n, consent:c, path, bonus:readingBonus(path), positionMoves:S.pos, final:S.pos + readingBonus(path), slack:S.slack, bought:S.bought, cj:S.cj });
+    go("teamDone");
+  },
+
+  /* member */
+  memberJoin(){
+    const s = normCode($("#sess").value), t = normCode($("#tm").value), m = +val("mem");
+    if (!s || !t) return err("Type the session code and your team's code.");
+    if (!m) return err("Choose your member number.");
+    initMember(s, t, m); go("consent");
+  },
+  consentNext(){
+    const c = val("consent"), p = val("played");
+    if (!c) return err("Answer the question on research use, yes or no.");
+    if (!p) return err("Say whether you have played before.");
+    if (val("news") === null) return err("Say how closely you have followed news about Novo Nordisk.");
+    S.consent = c; S.played = p; S.news = +val("news"); S.belbin = $("#belbin").value; S.tPre = Date.now(); go("pre");
+  },
+  preDone(){
+    const t = readTest(S.forms[0]); if (!t) return err("Answer every question. Guessing is fine.");
+    S.pre = { ...t, sec:Math.round((Date.now() - S.tPre) / 1000) };
+    send("pre", { consent:S.consent, played:S.played, news:S.news, belbin:S.belbin, formOrder:S.forms, hands:Object.fromEntries([1,2,3,4].map(q => [q, S.deal[q].hand])), ...S.pre });
+    if (S.role === "solo"){ S.tRead = Date.now(); return go("read"); }
+    S.q = 1; go("wait");
+  },
+  openQuarter(){ S.tRead = Date.now(); go("read"); },
+  lock(){
+    const q = S.q, d = S.deal[q];
+    const cards = d.cards.map(id => ({ id, truth:sig(q, id).truth, epi:sig(q, id).epi, label:val("lab_" + id), weight:val("w_" + id) === null ? null : +val("w_" + id) }));
+    if (cards.some(c => !c.label || c.weight === null)) return err("Judge both signals: the kind of claim and the weight you give it.");
+    const r = readReading(); if (!r) return err("Rate complexity, change, the main uncertainty and your confidence.");
+    if (!confirm("Lock your reading? You cannot change it afterwards.")) return;
+    S.readings[q] = { ...r, cards, hand:d.hand, sec:Math.round((Date.now() - (S.tRead || Date.now())) / 1000) };
+    send("ind", { q, consent:S.consent, ...S.readings[q] });
+    if (S.role === "solo"){ S.tDecide = Date.now(); return go("decide"); }
+    go("locked");
+  },
+  unlock(){
+    S.influence = S.influence || {};
+    if (S.influence[S.q] === undefined){
+      const v = val("inf"); if (v === null) return err("First answer whose view shaped the team's reading most.");
+      S.influence[S.q] = +v; send("influence", { q:S.q, nominee:+v, self:+v === S.member, consent:S.consent });
+    }
+    const code = normCode($("#code").value);
+    if (code !== unlockCode(S.session, S.team, "r" + S.q)) return err("That code doesn't match. Check it on your team device, which shows it after the reveal.");
+    go("feedback");
+  },
+  afterFeedback(){
+    if (S.q >= 4){ S.tPost = Date.now(); return go("post"); }
+    S.q++; go("wait");
+  },
+  soloToPost(){
+    const path = Object.fromEntries([1,2,3,4].map(q => [q, { cx:S.decisions[q].cx, ch:S.decisions[q].ch, type:S.decisions[q].type }]));
+    send("teamfinal", { n:1, solo:true, consent:S.consent, path, bonus:readingBonus(path), positionMoves:S.pos, final:S.pos + readingBonus(path), slack:S.slack, bought:S.bought, cj:S.cj });
+    S.tPost = Date.now(); go("post");
+  },
+  postDone(){
+    const t = readTest(S.forms[1]); if (!t) return err("Answer every test question. Guessing is fine.");
+    const reflection = Object.fromEntries(REFLECT.map(([k]) => [k, $("#rf_" + k).value.trim()]));
+    const ratings = Object.fromEntries(RATINGS.map(([k]) => [k, val("rt_" + k) ? +val("rt_" + k) : null]));
+    if (Object.values(ratings).includes(null)) return err("Answer the three agreement questions.");
+    S.post = { ...t, sec:Math.round((Date.now() - (S.tPost || Date.now())) / 1000) };
+    send("post", { consent:S.consent, ...S.post, reflection, ratings });
+    go("memberDone");
+  },
+  retestDone(){
+    const c = val("consent"); if (!c) return err("Answer the question on research use, yes or no.");
+    const t = readTest(S.retestForm); if (!t) return err("Answer every question. Guessing is fine.");
+    S.session = normCode($("#sess").value); S.team = normCode($("#tm").value); S.member = +$("#mem").value || null; S.consent = c;
+    S.retest = t; send("retest", { consent:c, ...t }); go("retestDone");
+  }
+};
+SCREENS.soloSetup = () => `<h1>Play alone</h1><div class="panel">
+  <label class="block" for="sess">Session code (from your lecturer's screen)</label><input type="text" id="sess" value="${esc(params.get("s") || "")}" autocomplete="off" autofocus>
+  <p class="small muted">You read the signals and make the decisions yourself. It takes about an hour.</p>
+  <div class="err" id="err"></div><button class="btn primary" data-act="soloCreate">Start</button></div>`;
+ACT.soloCreate = () => {
+  const s = normCode($("#sess").value); if (!s) return err("Type the session code from your lecturer's screen.");
+  const team = randomCode(3); S.n = 1; initMember(s, team, 1); S.slack = CONFIG.startSlack; send("teamstart", { n:1, solo:true }); go("consent");
+};
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  e.preventDefault(); const f = ACT[b.dataset.act]; if (f) f(b);
+});
+document.addEventListener("change", e => {
+  const inp = e.target;
+  if (inp.matches && inp.matches(".seg input")) inp.closest(".seg").querySelectorAll("label").forEach(l => l.classList.toggle("on", l.contains(inp) && inp.checked));
+  if (inp.name === "mv") updateMoves();
+});
+
+/* =====================================================================
+   START
+   ===================================================================== */
+(function start(){
+  const saved = load(), s = normCode(params.get("s")), t = normCode(params.get("t"));
+  if (params.has("retest")){ S = null; ACT.newRetest(); return; }
+  if (t && s){
+    if (saved && saved.role === "member" && saved.session === s && saved.team === t){ S = saved; return render(); }
+    S = { role:"member", screen:"memberJoin", sent:[], session:s, team:t, teamN:+params.get("n") || null }; return render();
+  }
+  if (saved && saved.screen){ S = saved; return render(); }
+  S = null; render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reading the Weather: lecturer dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#EEF2F3;--paper:#FFF;--ink:#1A1A1A;--muted:#4A5257;--line:#C9CED1;--accent:#0E5A66;--accent-bg:#E3ECEE;--warn:#A3281D;--ok:#1E6B3A;
+  --ui:"Atkinson Hyperlegible","Segoe UI",system-ui,sans-serif;--head:"Space Grotesk","Segoe UI",system-ui,sans-serif}
+@media (prefers-color-scheme: dark){:root{--bg:#121A1D;--paper:#1B2529;--ink:#E6ECEE;--muted:#A3B0B5;--line:#33434A;--accent:#6FC0C9;--accent-bg:#1F3338;--warn:#F08B7E;--ok:#7FD29A}}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--ui)}
+main{max-width:1200px;margin:auto;padding:20px 16px 60px}
+h1,h2,h3{font-family:var(--head);line-height:1.2} h1{font-size:2.1rem;margin:.2em 0} h2{font-size:1.3rem;margin:0 0 .6em} h3{font-size:1.05rem;margin:1em 0 .4em}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:18px;margin-top:16px}
+.muted{color:var(--muted)} .small{font-size:.88rem}
+.btn{font:inherit;border:1.5px solid var(--accent);background:var(--paper);color:var(--accent);padding:.4em .9em;border-radius:8px;cursor:pointer}
+.btn.primary{background:var(--accent);color:var(--paper)}
+input,textarea,select{font:inherit;color:inherit;padding:.45em;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+input[type=text],textarea{width:100%}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.big{font-family:var(--head);font-weight:700;font-size:3.2rem;letter-spacing:.12em;color:var(--accent);line-height:1.1}
+.stat{font-family:var(--head);font-size:1.8rem;font-weight:700;line-height:1}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--head)}
+.pos{color:var(--ok);font-weight:700}.neg{color:var(--warn);font-weight:700}
+.qr{width:216px;height:216px;background:#fff;padding:8px;border-radius:8px}
+details{border-top:1px solid var(--line);padding:8px 0} summary{cursor:pointer;font-weight:700}
+.legend span{display:inline-block;margin-right:12px}
+svg text{font-family:var(--ui)}
+.bars div.b{height:16px;border-radius:3px;margin:2px 0}
+.take li{margin-bottom:.6em}
+.qs{background:var(--accent-bg);border-radius:8px;padding:10px 14px;margin-top:12px}
+body.present{font-size:20px} body.present main{max-width:1500px}
+body.present main > h1, body.present main > p, body.present main > section.panel, body.present #out > section:not(#debrief){display:none}
+body.present #debrief{border:none}
+</style>
+</head>
+<body>
+<main>
+<h1>Reading the Weather</h1>
+<p class="muted">Lecturer dashboard. Create a session, load the submissions, and run the debrief. Do not link to this page from the game: it shows the true environment.</p>
+
+<section class="panel"><h2>1. Session</h2>
+  <div class="grid">
+    <div><p>Each class gets a session code. It seeds the randomization of all teams in that class.</p>
+      <div class="row"><input type="text" id="sessIn" placeholder="For example OT27A" style="max-width:220px"><button class="btn" id="sessNew">Make a new code</button><button class="btn primary" id="sessShow">Show</button></div>
+      <div id="sessOut"></div></div>
+    <div><h3>Unlock codes for a team</h3><p class="small muted">If a team device crashes, read the codes here and give them to the team's phones.</p>
+      <div class="row"><input type="text" id="ucS" placeholder="Session" style="max-width:140px"><input type="text" id="ucT" placeholder="Team" style="max-width:100px"><button class="btn" id="ucBtn">Show codes</button></div>
+      <p id="ucOut"></p></div>
+  </div>
+</section>
+
+<section class="panel"><h2>2. Load submissions</h2>
+  <div class="grid">
+    <div><h3>Google Sheet</h3><div class="row"><input type="text" id="csv" placeholder="Paste the sheet link"><button class="btn primary" id="csvbtn">Load</button></div></div>
+    <div><h3>Files</h3><input type="file" id="files" accept=".json,.csv,application/json,text/csv" multiple><p class="small muted">Device downloads, or the response sheet downloaded as CSV.</p></div>
+    <div><h3>Pasted text</h3><textarea id="paste" rows="2" placeholder="Paste submissions"></textarea><button class="btn" id="pastebtn" style="margin-top:6px">Add</button></div>
+  </div>
+  <p id="msg" class="muted small"></p>
+  <div class="row"><label for="sessFilter">Show session</label><select id="sessFilter"></select><button class="btn" id="clear">Clear all data</button></div>
+</section>
+
+<div id="out"></div>
+
+<section class="panel"><h2>Facilitator key</h2><button class="btn" id="keyBtn">Show</button>
+  <div id="key" hidden></div></section>
+
+<section class="panel"><h2>Research export</h2>
+  <p class="small muted">Only individuals who answered yes to research use, and teams whose final team answer was yes, are included. Solo players count as both. Group-level measures in the team file are computed from consenting members only.</p>
+  <div class="row"><button class="btn" id="exInd">Individual readings (one row per student and quarter)</button><button class="btn" id="exTeam">Team decisions (one row per team and quarter)</button>
+  <button class="btn" id="exPers">Students (one row per student)</button><button class="btn" id="exCode">Reflections for blind coding</button><button class="btn" id="exAll">All rows (JSON)</button></div>
+</section>
+</main>
+<script>
+"use strict";
+/* Keep these in step with index.html if you change the content. */
+const TRUTH = { 1:{cx:3, ch:2, key:"state", title:"Running hot"}, 2:{cx:4, ch:3, key:"state", title:"Noise from Washington"}, 3:{cx:5, ch:5, key:"effect", title:"The competitor lands"}, 4:{cx:6, ch:5, key:"response", title:"Squeezed and opened"} };
+const MOVE_TYPE = { bs:"state", fc:"state", co:"effect", in:"effect", bu:"response", cj:"response", lo:"response", aq:"response" };
+const SIGNAL_TRUTH = { 1:"A T · B T · C N · D P · E N · F T", 2:"A N · B N · C T · D T · E P · F T", 3:"A T · B T · C P · D N · E T · F N", 4:"A T · B T · C T · D P · E N · F N" };
+const PORTFOLIO_PROMPT = "Using your records, identify the quarter in which you misread the environment most. Explain the misreading with Milliken's three types of uncertainty and Daft's framework of environmental uncertainty. Then compare it with how Novo has actually responded to a comparable recent change in its environment, using sources from the last 12 months. Which explains Novo's response better: adaptation to the environment as it is, or management's perception of it?";
+const COLORS = ["#B7791F","#7B4FA0","#C2410C","#2563EB","#15803D","#BE185D","#4B5563","#0891B2"];
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ALPHA = "ACDEFHJKLMNPRTUVWXY34679";
+const normCode = s => String(s || "").toUpperCase().replace(/[^A-Z0-9-]/g, "");
+function hash32(str){ let h = 2166136261 >>> 0; for (const ch of String(str)){ h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function unlockCode(session, team, step){ let h = hash32(`unlock|${session}|${team}|${step}`), s = ""; for (let i = 0; i < 4; i++){ s += ALPHA[h % ALPHA.length]; h = Math.floor(h / ALPHA.length); } return s; }
+function randomCode(n){ const b = new Uint32Array(n); crypto.getRandomValues(b); return [...b].map(x => ALPHA[x % ALPHA.length]).join(""); }
+const errOf = (r, q) => Math.abs(r.cx - TRUTH[q].cx) + Math.abs(r.ch - TRUTH[q].ch);
+const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+const f2 = v => v === null || v === undefined || Number.isNaN(v) ? "" : (Math.round(v * 100) / 100).toString();
+const gameUrl = () => location.href.replace(/dashboard\.html.*$/, "").replace(/[?#].*$/, "");
+
+/* ---------- session tools ---------- */
+let qrLib = null;
+function drawQr(el, text){
+  if (!qrLib) qrLib = new Promise((res, rej) => { const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"; s.onload = () => res(window.QRCode); s.onerror = rej; document.head.appendChild(s); });
+  qrLib.then(Q => { el.innerHTML = ""; new Q(el, { text, width:200, height:200 }); }).catch(() => { el.style.display = "none"; });
+}
+$("#sessNew").onclick = () => { $("#sessIn").value = "S" + randomCode(4); $("#sessShow").click(); };
+$("#sessShow").onclick = () => {
+  const s = normCode($("#sessIn").value); if (!s) return;
+  const link = `${gameUrl()}?s=${encodeURIComponent(s)}`;
+  $("#sessOut").innerHTML = `<div class="row" style="align-items:flex-start;gap:20px;margin-top:10px"><div class="qr" id="sqr"></div><div><p class="big">${esc(s)}</p>
+    <p>One device per team opens <b>${esc(link)}</b> (or scans the code) and chooses <b>Team device</b>. Students on their own choose <b>Play alone</b>.</p></div></div>`;
+  drawQr($("#sqr"), link); $("#ucS").value = s;
+};
+$("#ucBtn").onclick = () => {
+  const s = normCode($("#ucS").value), t = normCode($("#ucT").value); if (!s || !t) return;
+  $("#ucOut").innerHTML = [1,2,3,4].map(q => `After quarter ${q}: <b>${unlockCode(s, t, "r" + q)}</b>`).join(" · ");
+};
+
+/* ---------- loading ---------- */
+let ROWS = [];
+try { ROWS = JSON.parse(localStorage.getItem("rtw-dash") || "[]"); } catch(e){}
+function fromText(t){
+  const out = [], s = String(t || "").trim();
+  try { const v = JSON.parse(s); (Array.isArray(v) ? v : [v]).forEach(r => { if (r && r.game === "weather") out.push(r); }); return out; } catch(e){}
+  for (const line of s.split(/\n(?=\s*[\[{])/)) { try { const v = JSON.parse(line); (Array.isArray(v) ? v : [v]).forEach(r => { if (r && r.game === "weather") out.push(r); }); } catch(e){} }
+  return out;
+}
+function add(list){
+  const seen = new Set(ROWS.map(rowKey)); let added = 0;
+  for (const r of list){ const k = rowKey(r); if (!seen.has(k)){ seen.add(k); ROWS.push(r); added++; } }
+  try { localStorage.setItem("rtw-dash", JSON.stringify(ROWS)); } catch(e){}
+  $("#msg").textContent = `${added} new rows loaded, ${ROWS.length} in total.`;
+  refresh();
+}
+const rowKey = r => [r.kind, r.session, r.team, r.member, r.q, r.ts].join("|");
+function parseCSV(text){
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++){
+    const ch = text[i];
+    if (q){ if (ch === '"'){ if (text[i+1] === '"'){ cell += '"'; i++; } else q = false; } else cell += ch; }
+    else if (ch === '"') q = true; else if (ch === ","){ row.push(cell); cell = ""; }
+    else if (ch === "\n"){ row.push(cell); rows.push(row); row = []; cell = ""; } else if (ch !== "\r") cell += ch;
+  }
+  if (cell || row.length){ row.push(cell); rows.push(row); }
+  return rows;
+}
+function sheetUrls(url){
+  const m = url.match(/docs\.google\.com\/spreadsheets\/d\/([a-zA-Z0-9_-]{20,})/);
+  if (m){ const gid = (url.match(/[#&?]gid=(\d+)/) || [])[1];
+    return [`https://docs.google.com/spreadsheets/d/${m[1]}/gviz/tq?tqx=out:csv${gid ? "&gid=" + gid : ""}`, `https://docs.google.com/spreadsheets/d/${m[1]}/export?format=csv${gid ? "&gid=" + gid : ""}`]; }
+  if (/\/pubhtml/.test(url)) return [url.replace("/pubhtml", "/pub").replace(/([?&])output=\w+/, "$1").replace(/[?&]$/, "") + (url.includes("?") ? "&" : "?") + "output=csv"];
+  return [url];
+}
+$("#csvbtn").onclick = async () => {
+  const url = $("#csv").value.trim(); if (!url) return;
+  try { localStorage.setItem("rtw-dash-sheet", url); } catch(e){}
+  $("#msg").textContent = "Loading the sheet..."; let lastErr = "";
+  for (const u of sheetUrls(url)){
+    try {
+      const r = await fetch(u), t = await r.text();
+      if (!r.ok){ lastErr = "Google answered with error " + r.status + ". Check that the sheet is shared with anyone who has the link."; continue; }
+      if (/^\s*<(!doctype|html)/i.test(t)){ lastErr = "The link returned a web page instead of data. Share the sheet with anyone who has the link."; continue; }
+      const list = []; for (const row of parseCSV(t)) for (const cell of row) if (cell.trim().startsWith('{"game":"weather"')) list.push(...fromText(cell));
+      if (!list.length){ lastErr = "The sheet loaded, but it contains no game submissions yet."; continue; }
+      return add(list);
+    } catch(e){ lastErr = "The sheet could not be loaded (" + e.message + "). Open this dashboard from GitHub or your own computer."; }
+  }
+  $("#msg").textContent = lastErr;
+};
+try { $("#csv").value = localStorage.getItem("rtw-dash-sheet") || ""; } catch(e){}
+// Device files (JSON), or the response sheet downloaded as CSV (File, Download, CSV), which keeps the sheet private.
+$("#files").onchange = async e => {
+  const list = [];
+  for (const f of e.target.files){ const t = await f.text(), got = fromText(t);
+    if (got.length) list.push(...got); else for (const row of parseCSV(t)) for (const cell of row) if (cell.trim().startsWith('{"game":"weather"')) list.push(...fromText(cell)); }
+  add(list);
+};
+$("#pastebtn").onclick = () => { add(fromText($("#paste").value)); $("#paste").value = ""; };
+$("#clear").onclick = () => { if (confirm("Remove all loaded data from this dashboard? The Google Sheet is not affected.")){ ROWS = []; localStorage.removeItem("rtw-dash"); refresh(); } };
+$("#sessFilter").onchange = () => refresh();
+$("#keyBtn").onclick = e => { const k = $("#key"); k.hidden = !k.hidden; e.target.textContent = k.hidden ? "Show" : "Hide"; };
+$("#key").innerHTML = `<div class="tablewrap"><table><tr><th>Quarter</th><th>True complexity/change</th><th>Designed uncertainty</th><th>Signal truth</th></tr>
+  ${[1,2,3,4].map(q => `<tr><td>${q} · ${esc(TRUTH[q].title)}</td><td>${TRUTH[q].cx}/${TRUTH[q].ch}</td><td>${TRUTH[q].key}</td><td>${SIGNAL_TRUTH[q]}</td></tr>`).join("")}</table></div>
+  <p class="small muted">Move types used for "fit": state: boundary spanner, forecasting · effect: cooptation, integrator · response: buffering, contract/JV, lobbying, acquisition.</p>`;
+
+/* ---------- model ---------- */
+function build(rows){
+  const teams = {}, retests = [];
+  const T = (s, t) => teams[s + "|" + t] = teams[s + "|" + t] || { session:s, team:t, n:null, solo:false, quarters:{}, final:null, members:{} };
+  const M = (tm, m) => tm.members[m] = tm.members[m] || { member:m, ind:{}, inf:{} };
+  for (const r of [...rows].sort((a, b) => String(a.ts).localeCompare(String(b.ts)))){
+    if (r.kind === "retest"){ retests.push(r); continue; }
+    if (!r.session || !r.team) continue;
+    const tm = T(r.session, r.team);
+    if (r.kind === "teamstart"){ tm.n = r.n; tm.solo = !!r.solo; tm.cohort = r.cohort; }
+    else if (r.kind === "team"){ tm.quarters[r.q] = r; if (r.solo) tm.solo = true; tm.n = tm.n || r.n; }
+    else if (r.kind === "teamfinal"){ tm.final = r; if (r.solo) tm.solo = true; }
+    else if (r.member){ const m = M(tm, r.member);
+      if (r.kind === "pre") m.pre = r; else if (r.kind === "post") m.post = r; else if (r.kind === "ind") m.ind[r.q] = r;
+      else if (r.kind === "influence") (m.inf = m.inf || {})[r.q] = r.nominee;
+      if (r.consent) m.consent = r.consent; }
+  }
+  for (const r of retests){ const tm = teams[r.session + "|" + r.team]; if (tm && r.member){ M(tm, r.member).retest = r; } }
+  for (const tm of Object.values(teams)){
+    tm.teamConsent = tm.solo ? (tm.members[1]?.consent || tm.final?.consent || null) : (tm.final?.consent || null);
+    const dup = {}; for (const m of Object.values(tm.members)) if (m.pre) dup[m.member] = (dup[m.member] || 0) + 1;
+  }
+  return { teams:Object.values(teams), retests };
+}
+/* Who shaped the team's reading: nominations from phones, and whose individual reading the team reading is closest to. */
+const nTrue = r => r ? r.cards.filter(c => c.truth === "T").length : null;
+function influenceStats(tm, q, onlyConsent){
+  const t = tm.quarters[q], mem = Object.values(tm.members).filter(m => !onlyConsent || m.consent === "yes");
+  const withInd = mem.filter(m => m.ind[q]), maxTrue = withInd.length ? Math.max(...withInd.map(m => nTrue(m.ind[q]))) : null, maxConf = withInd.length ? Math.max(...withInd.map(m => m.ind[q].conf)) : null;
+  const noms = mem.map(m => m.inf && m.inf[q]).filter(v => v !== undefined && v !== null);
+  const counts = {}; noms.filter(v => v > 0).forEach(v => counts[v] = (counts[v] || 0) + 1);
+  const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+  const topM = top ? tm.members[top[0]] : null, topR = topM && topM.ind[q];
+  const dist = m => t && m.ind[q] ? Math.abs(t.cx - m.ind[q].cx) + Math.abs(t.ch - m.ind[q].ch) : null;
+  const ds = withInd.map(m => [m, dist(m)]).filter(x => x[1] !== null), minD = ds.length ? Math.min(...ds.map(x => x[1])) : null;
+  const closest = ds.filter(x => x[1] === minD).map(x => x[0]);
+  const toBest = noms.filter(v => v > 0 && tm.members[v] && tm.members[v].ind[q] && nTrue(tm.members[v].ind[q]) === maxTrue).length;
+  const toConf = noms.filter(v => v > 0 && tm.members[v] && tm.members[v].ind[q] && tm.members[v].ind[q].conf === maxConf).length;
+  return { nNoms:noms.length, shared:noms.filter(v => v === 0).length, top:top ? +top[0] : null, topShare:top && noms.length ? top[1] / noms.length : null,
+           topTrue:nTrue(topR), topConf:topR ? topR.conf : null, maxTrue, maxConf, toBest, toConf, nNamed:noms.filter(v => v > 0).length,
+           closest:closest.map(m => m.member).join(" "), closestTrue:closest.length === 1 ? nTrue(closest[0].ind[q]) : null, closestConf:closest.length === 1 ? closest[0].ind[q].conf : null };
+}
+function quarterStats(tm, q, onlyConsent){
+  const mem = Object.values(tm.members).filter(m => m.ind[q] && (!onlyConsent || m.consent === "yes"));
+  const errs = mem.map(m => errOf(m.ind[q], q)), t = tm.quarters[q];
+  const tErr = t ? errOf(t, q) : null, meanErr = mean(errs);
+  return { nLocked:mem.length, tErr, meanErr, best:errs.length ? Math.min(...errs) : null, worst:errs.length ? Math.max(...errs) : null,
+           gainMean:t && errs.length ? meanErr - tErr : null, gainBest:t && errs.length ? Math.min(...errs) - tErr : null,
+           trueHeld:new Set(mem.flatMap(m => m.ind[q].cards.filter(c => c.truth === "T").map(c => c.id))).size,
+           meanConf:mean(mem.map(m => m.ind[q].conf)), mem };
+}
+
+/* ---------- views ---------- */
+function refresh(){
+  const sessions = [...new Set(ROWS.map(r => r.session).filter(Boolean))];
+  const sel = $("#sessFilter"), cur = sel.value;
+  sel.innerHTML = `<option value="">All sessions</option>` + sessions.map(s => `<option ${s === cur ? "selected" : ""}>${esc(s)}</option>`).join("");
+  const rows = ROWS.filter(r => !sel.value || r.session === sel.value);
+  const { teams } = build(rows);
+  if (!teams.length){ $("#out").innerHTML = ""; return; }
+  $("#out").innerHTML = progressView(teams) + debriefView(teams) + `<section class="panel"><h2>Analysis</h2><p class="small muted">For you and the research, rather than the room.</p></section>` + groupView(teams) + handView(teams) + testView(teams);
+}
+function progressView(teams){
+  return `<section class="panel"><h2>3. Progress</h2><div class="tablewrap"><table><tr><th>Team</th><th>Players</th><th>Phones joined</th><th>Quarters decided</th><th>Final</th><th>Post-tests</th></tr>
+    ${teams.map(tm => { const mem = Object.values(tm.members);
+      return `<tr><td>${esc(tm.session)} · <b>${esc(tm.team)}</b>${tm.solo ? " (solo)" : ""}</td><td>${tm.n ?? ""}</td><td>${mem.filter(m => m.pre).length}</td><td>${Object.keys(tm.quarters).length} of 4</td>
+      <td>${tm.final ? `${tm.final.final} (${tm.final.positionMoves} + ${tm.final.bonus})` : ""}</td><td>${mem.filter(m => m.post).length}</td></tr>`; }).join("")}</table></div></section>`;
+}
+const HAND_COL = { clean:"#15803D", mixed:"#B7791F", noisy:"#A3281D" };
+function pathSVG(teams, opt = {}){
+  const W = 440, P = 40, cell = (W - 2 * P) / 6, X = v => P + (v - 0.5) * cell, Y = v => W - P - (v - 0.5) * cell;
+  const grid = [0,1,2,3,4,5,6].map(i => `<line x1="${P + i*cell}" y1="${P}" x2="${P + i*cell}" y2="${W-P}" stroke="currentColor" stroke-opacity="${i===3?0.6:0.15}"/><line x1="${P}" y1="${P + i*cell}" x2="${W-P}" y2="${P + i*cell}" stroke="currentColor" stroke-opacity="${i===3?0.6:0.15}"/>`).join("");
+  const labels = [1,2,3,4,5,6].map(v => `<text x="${X(v)}" y="${W-P+16}" text-anchor="middle" font-size="11" fill="currentColor">${v}</text><text x="${P-12}" y="${Y(v)+4}" text-anchor="middle" font-size="11" fill="currentColor">${v}</text>`).join("");
+  const line = (pts, col, w, dash, off) => { const p = pts.map(([q, r]) => [X(r.cx) + off, Y(r.ch) - off, q]);
+    return `<polyline points="${p.map(x => x[0] + "," + x[1]).join(" ")}" fill="none" stroke="${col}" stroke-width="${w}" ${dash ? 'stroke-dasharray="5 4"' : ""}/>` +
+      p.map(x => `<circle cx="${x[0]}" cy="${x[1]}" r="9" fill="${col}"/><text x="${x[0]}" y="${x[1]+4}" text-anchor="middle" font-size="11" fill="#fff">${x[2]}</text>`).join(""); };
+  let dots = "";
+  if (opt.dotsQ){ const q = opt.dotsQ, seen = {};
+    teams.forEach((tm, k) => Object.values(tm.members).forEach(m => { const r = m.ind[q]; if (!r) return;
+      const key = r.cx + "," + r.ch, n = seen[key] = (seen[key] || 0) + 1, a = n * 2.4, rad = n > 1 ? 6 + n : 0;
+      const col = opt.byHand ? HAND_COL[r.hand] : COLORS[k % COLORS.length];
+      dots += `<circle cx="${X(r.cx) + rad * Math.cos(a)}" cy="${Y(r.ch) + rad * Math.sin(a)}" r="5" fill="${col}" fill-opacity=".8"/>`; })); }
+  const tLines = opt.teams === false ? "" : teams.map((tm, k) => line(Object.entries(tm.quarters).map(([q, r]) => [q, r]), COLORS[k % COLORS.length], 2, true, (k % 4 - 1.5) * 3)).join("");
+  const truth = opt.dotsQ && opt.teams === false ? `<circle cx="${X(TRUTH[opt.dotsQ].cx)}" cy="${Y(TRUTH[opt.dotsQ].ch)}" r="12" fill="none" stroke="var(--accent)" stroke-width="4"/>` : line([1,2,3,4].map(q => [q, TRUTH[q]]), "var(--accent)", 4, false, 0);
+  return `<svg viewBox="0 0 ${W} ${W}" width="100%" style="max-width:560px;color:var(--ink)" role="img" aria-label="Readings against the true environment">${grid}${labels}${dots}${tLines}${truth}
+    <text x="${W/2}" y="${W-6}" text-anchor="middle" font-size="12" fill="currentColor">Complexity →</text><text x="12" y="${W/2}" text-anchor="middle" font-size="12" fill="currentColor" transform="rotate(-90 12 ${W/2})">Change →</text></svg>
+    <p class="legend small"><span style="color:var(--accent)">● True environment</span>${opt.byHand ? Object.entries(HAND_COL).map(([h, c]) => `<span style="color:${c}">● ${h} hand</span>`).join("") : opt.teams === false ? "" : teams.map((tm, k) => `<span style="color:${COLORS[k % COLORS.length]}">● ${esc(tm.team)}</span>`).join("")}</p>`;
+}
+let step = 1, present = false;
+const STEPS = ["Where you thought you were", "The false alarm", "Did discussion help?", "Naming the uncertainty", "Structure and slack", "Takeaways for your portfolio"];
+function togglePresent(){ present = !present; document.body.classList.toggle("present", present); refresh(); if (present) window.scrollTo(0, 0); }
+function goStep(n){ step = Math.min(STEPS.length, Math.max(1, n)); refresh(); }
+function debriefView(teams){
+  const body = [stepPaths, stepFalseAlarm, stepDiscussion, stepTypes, stepStructure, stepTakeaways][step - 1](teams);
+  return `<section class="panel" id="debrief"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Debrief ${step} of ${STEPS.length}: ${STEPS[step - 1]}</h2>
+    <div class="row"><button class="btn" onclick="goStep(step-1)">Previous</button><button class="btn primary" onclick="goStep(step+1)">Next</button><button class="btn" onclick="togglePresent()">${present ? "Exit presentation" : "Present"}</button></div></div>
+    <p class="small muted">${STEPS.map((t, i) => i + 1 === step ? `<b>${i + 1}. ${t}</b>` : `<a href="#" onclick="goStep(${i + 1});return false">${i + 1}. ${t}</a>`).join(" · ")}</p>${body}</section>`;
+}
+const qsBox = list => `<div class="qs"><b>For the room</b><ol style="margin:.3em 0 0">${list.map(x => `<li>${x}</li>`).join("")}</ol></div>`;
+const allInd = teams => teams.flatMap(tm => Object.values(tm.members).flatMap(m => Object.values(m.ind)));
+function stepPaths(teams){
+  return `<div class="grid" style="align-items:start"><div>${pathSVG(teams)}</div>
+    <div><div class="tablewrap"><table><tr><th>Team</th>${[1,2,3,4].map(q => `<th>Q${q}<br><span class="small muted">true ${TRUTH[q].cx}/${TRUTH[q].ch}</span></th>`).join("")}<th>Total off</th></tr>
+    ${teams.map(tm => { const qs = [1,2,3,4].filter(q => tm.quarters[q]); return `<tr><td><b>${esc(tm.team)}</b>${tm.solo ? " (solo)" : ""}</td>${[1,2,3,4].map(q => { const r = tm.quarters[q]; return `<td>${r ? `${r.cx}/${r.ch}<br><span class="small muted">off ${errOf(r, q)}</span>` : ""}</td>`; }).join("")}<td><b>${qs.reduce((a, q) => a + errOf(tm.quarters[q], q), 0)}</b></td></tr>`; }).join("")}</table></div>
+    ${qsBox(["Where did your path leave the true one, and which signal pulled you there?", "All teams played the same world. Why did your readings differ?", "Was it complexity or change you misjudged more often?"])}</div></div>`;
+}
+function stepFalseAlarm(teams){
+  const rs = allInd(teams).filter(r => r.q === 2), by = h => rs.filter(r => r.hand === h);
+  const lob = teams.filter(tm => tm.quarters[2] && (tm.quarters[2].moves || []).includes("lo"));
+  const held = rs.filter(r => r.cards.some(c => c.id === "A" || c.id === "B"));
+  return `<p>In quarter 2 the loud news (newsletter A, headline B) pointed to price caps, but no vote was scheduled. The true rate of change was ${TRUTH[2].ch}.</p>
+    <div class="grid" style="align-items:start"><div>${pathSVG(teams, { dotsQ:2, byHand:true, teams:false })}</div>
+    <div><table><tr><th>Hand in quarter 2</th><th>Students</th><th>Mean rating of change</th></tr>
+    ${["clean","mixed","noisy"].map(h => `<tr><td><span style="color:${HAND_COL[h]}">●</span> ${h}</td><td>${by(h).length}</td><td>${f2(mean(by(h).map(r => r.ch)))}</td></tr>`).join("")}
+    <tr><td>Held newsletter A or headline B</td><td>${held.length}</td><td>${f2(mean(held.map(r => r.ch)))}</td></tr></table>
+    <p>Teams that lobbied in quarter 2: <b>${lob.length ? lob.map(t => esc(t.team)).join(", ") : "none"}</b>${lob.length ? " (2 slack each, for nothing)" : ""}.</p>
+    ${qsBox(["Who held the newsletter or the headline? How did you weigh them against the committee calendar?", "What made the noise convincing: the source, the tone, or the fact that it fitted what you expected?", "Milliken calls this state uncertainty. What would have reduced it?"])}</div></div>`;
+}
+function stepDiscussion(teams){
+  const multi = teams.filter(tm => !tm.solo).map(tm => { const st = [1,2,3,4].map(q => quarterStats(tm, q, false)).filter(x => x.tErr !== null && x.nLocked);
+    return { tm, mem:mean(st.map(x => x.meanErr)), best:mean(st.map(x => x.best)), team:mean(st.map(x => x.tErr)), n:st.length, better:st.filter(x => x.gainMean > 0).length, beatBest:st.filter(x => x.gainBest > 0).length }; }).filter(x => x.n);
+  if (!multi.length) return `<p class="muted">No team has both phone readings and team readings yet.</p>`;
+  const bar = (v, col) => `<div class="b" style="width:${Math.max(2, 100 * v / 10)}%;background:${col}"></div>`;
+  return `<p>Error is how far a reading was from the true environment (complexity and change differences added). Bars show the average over the quarters.</p>
+    <div class="grid" style="align-items:start"><div class="bars">${multi.map(x => `<p style="margin:.8em 0 .2em"><b>${esc(x.tm.team)}</b> <span class="small muted">team better than its average member in ${x.better} of ${x.n} quarters, better than its best member in ${x.beatBest}</span></p>
+      <div class="small">Average member ${f2(x.mem)}</div>${bar(x.mem, "#B7791F")}<div class="small">Best member ${f2(x.best)}</div>${bar(x.best, "#15803D")}<div class="small">Team ${f2(x.team)}</div>${bar(x.team, "var(--accent)")}`).join("")}</div>
+    <div>${influenceSummary(teams)}${qsBox(["When did the team end up worse than one of its members? Whose signal was lost in the discussion?", "Did the member with the clean hand speak up, and did the others listen?", "Daft and Weick describe organizations as interpretation systems. What does your team's discussion say about how interpretation happens in groups?"])}</div></div>`;
+}
+function influenceSummary(teams){
+  const st = teams.filter(tm => !tm.solo).flatMap(tm => [1,2,3,4].map(q => influenceStats(tm, q, false)));
+  const named = st.reduce((a, x) => a + x.nNamed, 0); if (!named) return "";
+  const best = st.reduce((a, x) => a + x.toBest, 0), conf = st.reduce((a, x) => a + x.toConf, 0), shared = st.reduce((a, x) => a + x.shared, 0);
+  return `<p><b>Whose view shaped the reading?</b> Of ${named} nominations, <b>${Math.round(100 * best / named)}%</b> went to a member holding the most true signals in the team that quarter, and <b>${Math.round(100 * conf / named)}%</b> to a member with the highest confidence. ${shared} answers said the view was shared.</p>`;
+}
+function stepTypes(teams){
+  const rows = [1,2,3,4].map(q => { const ts = teams.map(tm => tm.quarters[q]).filter(Boolean), ind = allInd(teams).filter(r => r.q === q);
+    const cnt = k => ts.filter(t => t.type === k).length, fitD = mean(ts.filter(t => (t.moves || []).length).map(t => t.moves.filter(m => MOVE_TYPE[m] === TRUTH[q].key).length / t.moves.length));
+    return `<tr><td>${q}. ${esc(TRUTH[q].title)}</td><td><b>${TRUTH[q].key}</b></td><td>${["state","effect","response"].map(k => `${k} ${cnt(k)}`).join(" · ")}</td><td>${ind.length ? Math.round(100 * ind.filter(r => r.type === TRUTH[q].key).length / ind.length) + "%" : ""}</td><td>${fitD === null ? "" : Math.round(100 * fitD) + "%"}</td></tr>`; }).join("");
+  return `<p>Milliken distinguishes state uncertainty (what is happening), effect uncertainty (what it means for us) and response uncertainty (what we can do). Each quarter was designed around one of them.</p>
+    <div class="tablewrap"><table><tr><th>Quarter</th><th>Designed</th><th>Teams chose</th><th>Students who chose the designed type</th><th>Moves that fit the designed type</th></tr>${rows}</table></div>
+    <p class="small muted">Moves by type, as used here: state: boundary spanner, forecasting · effect: cooptation, integrator · response: buffering, contract or joint venture, lobbying, acquisition.</p>
+    ${qsBox(["Which quarter was hardest to classify, and why?", "Did naming the type of uncertainty change which moves you chose, or did you choose the moves first?", "Which kind of uncertainty is Novo facing right now?"])}`;
+}
+function stepStructure(teams){
+  return `<p>Structural moves start a quarter later and cost slack every quarter after that. In a turning environment, early commitments can leave a team without room to act.</p>
+    <div class="tablewrap"><table><tr><th>Team</th><th>Structural moves</th><th>Slack at the start of each quarter</th><th>Quarters with no moves</th><th>Moves score</th><th>Reading bonus</th><th>Final</th></tr>
+    ${teams.map(tm => { const qs = [1,2,3,4].filter(q => tm.quarters[q]);
+      const struct = qs.flatMap(q => (tm.quarters[q].moves || []).filter(m => m === "in" || m === "aq").map(m => (m === "in" ? "integrator" : "acquisition") + " (Q" + q + ")"));
+      return `<tr><td><b>${esc(tm.team)}</b></td><td>${struct.join(", ") || "none"}</td><td>${qs.map(q => tm.quarters[q].slackStart).join(" → ")}</td><td>${qs.filter(q => !(tm.quarters[q].moves || []).length).length}</td>
+        <td>${tm.final ? tm.final.positionMoves : qs.length ? tm.quarters[qs[qs.length - 1]].position : ""}</td><td>${tm.final ? "+" + tm.final.bonus : ""}</td><td>${tm.final ? "<b>" + tm.final.final + "</b>" : ""}</td></tr>`; }).join("")}</table></div>
+    ${qsBox(["Which team committed to structure earliest, and did it pay off?", "Did running low on slack change how carefully you read the environment?", "Where do you see the same trade-off between commitment and flexibility at Novo?"])}`;
+}
+function stepTakeaways(teams){
+  const ind = allInd(teams), teamQ = teams.flatMap(tm => [1,2,3,4].filter(q => tm.quarters[q]).map(q => ({ q, r:tm.quarters[q], st:quarterStats(tm, q, false), solo:tm.solo })));
+  const errQ = [1,2,3,4].map(q => mean(ind.filter(r => r.q === q).map(r => errOf(r, q))));
+  const worstQ = errQ.indexOf(Math.max(...errQ.filter(v => v !== null))) + 1;
+  const q2 = h => mean(ind.filter(r => r.q === 2 && r.hand === h).map(r => r.ch));
+  const multiQ = teamQ.filter(x => !x.solo && x.st.nLocked);
+  const named = teamQ.filter(x => x.r.type === TRUTH[x.q].key), fitWhenNamed = mean(named.filter(x => (x.r.moves || []).length).map(x => x.r.moves.filter(m => MOVE_TYPE[m] === TRUTH[x.q].key).length / x.r.moves.length));
+  const items = [];
+  if (ind.length) items.push(`Individual readings were on average <b>${f2(mean(ind.map(r => errOf(r, r.q))))}</b> points off the true environment, furthest in quarter <b>${worstQ}</b> (${esc(TRUTH[worstQ].title)}).`);
+  if (q2("noisy") !== null && q2("clean") !== null) items.push(`In the false-alarm quarter, students with a noisy hand rated change at <b>${f2(q2("noisy"))}</b> on average, against <b>${f2(q2("clean"))}</b> with a clean hand. The true value was ${TRUTH[2].ch}.`);
+  if (multiQ.length) items.push(`Teams were more accurate than their average member in <b>${multiQ.filter(x => x.st.gainMean > 0).length} of ${multiQ.length}</b> team-quarters, and more accurate than their best member in <b>${multiQ.filter(x => x.st.gainBest > 0).length}</b>.`);
+  if (teamQ.length) items.push(`Teams named the designed type of uncertainty in <b>${Math.round(100 * named.length / teamQ.length)}%</b> of quarters${fitWhenNamed !== null ? `; when they did, <b>${Math.round(100 * fitWhenNamed)}%</b> of their moves fitted it` : ""}.`);
+  return `<div class="grid" style="align-items:start"><div><h3>What this class did</h3><ul class="take">${items.map(x => `<li>${x}</li>`).join("") || "<li>No data yet.</li>"}</ul></div>
+    <div><h3>What the theory says</h3><ul class="take">
+      <li><b>Daft:</b> uncertainty comes from complexity and rate of change, and calls for different structures. Did your moves match your reading?</li>
+      <li><b>Milliken:</b> not knowing what is happening, what it means and what to do are different problems with different remedies.</li>
+      <li><b>Daft and Weick:</b> managers act on the environment they interpret, not on the environment as it is. Your paths show the gap.</li>
+      <li><b>Groups as information processors:</b> teams can pool what members know, or lose it in discussion.</li></ul></div></div>
+    <div class="qs"><b>For your portfolio.</b> Save your team record from the team device and your personal record from your phone. ${esc(PORTFOLIO_PROMPT)}</div>`;
+}
+const cls = v => v === null ? "" : v > 0 ? "pos" : v < 0 ? "neg" : "";
+function groupView(teams){
+  const multi = teams.filter(tm => !tm.solo);
+  if (!multi.length) return "";
+  return `<section class="panel"><h2>Did discussion help? (all team-quarters)</h2>
+    <p class="small muted">Error is the distance from the true environment (complexity and change differences added; lower is better). "Gain over average member" is the average member's error minus the team's: positive means the team read the environment better than its members did on their own.</p>
+    <div class="tablewrap"><table><tr><th>Team</th><th>Quarter</th><th>Phones locked</th><th>Mean member error</th><th>Best member</th><th>Team error</th><th>Gain over average member</th><th>Gain over best member</th><th>True signals held in team</th></tr>
+    ${multi.flatMap(tm => [1,2,3,4].map(q => { const s = quarterStats(tm, q, false); if (!s.nLocked && s.tErr === null) return "";
+      return `<tr><td>${esc(tm.team)}</td><td>${q}</td><td>${s.nLocked}</td><td>${f2(s.meanErr)}</td><td>${s.best ?? ""}</td><td>${s.tErr ?? ""}</td><td class="${cls(s.gainMean)}">${f2(s.gainMean)}</td><td class="${cls(s.gainBest)}">${f2(s.gainBest)}</td><td>${s.trueHeld} of 3</td></tr>`; })).join("")}</table></div></section>`;
+}
+function handView(teams){
+  const all = teams.flatMap(tm => Object.values(tm.members).flatMap(m => Object.values(m.ind)));
+  if (!all.length) return "";
+  const by = h => all.filter(r => r.hand === h);
+  const disc = r => { const t = r.cards.filter(c => c.truth === "T"), o = r.cards.filter(c => c.truth !== "T"); return t.length && o.length ? mean(t.map(c => c.weight)) - mean(o.map(c => c.weight)) : null; };
+  const lab = rs => { const c = rs.flatMap(r => r.cards); return c.length ? c.filter(x => x.label === x.epi).length / c.length : null; };
+  return `<section class="panel"><h2>Signals and individual readings</h2>
+    <div class="tablewrap"><table><tr><th>Hand</th><th>Readings</th><th>Mean individual error</th><th>Correct uncertainty type</th><th>Signals classified as designed</th></tr>
+    ${["clean","mixed","noisy"].map(h => { const rs = by(h); return `<tr><td>${h === "clean" ? "Clean (2 true)" : h === "mixed" ? "Mixed (1 true)" : "Noisy (0 true)"}</td><td>${rs.length}</td><td>${f2(mean(rs.map(r => errOf(r, r.q))))}</td><td>${rs.length ? Math.round(100 * rs.filter(r => r.type === TRUTH[r.q].key).length / rs.length) + "%" : ""}</td><td>${lab(rs) === null ? "" : Math.round(100 * lab(rs)) + "%"}</td></tr>`; }).join("")}</table></div>
+    <p class="small">Weight given to true signals minus weight given to other signals, in mixed hands: <b>${f2(mean(by("mixed").map(disc).filter(v => v !== null)))}</b> (from −2 to 2; above 0 means students leaned on the true signal).</p>
+    <p class="small muted">The hand each student got in each quarter is random, so differences between the rows estimate the effect of noisy information. With one class these are descriptive; see the README for the analysis plan.</p></section>`;
+}
+function testView(teams){
+  const mem = teams.flatMap(tm => Object.values(tm.members));
+  const both = mem.filter(m => m.pre && m.post);
+  if (!mem.some(m => m.pre)) return "";
+  const ratings = k => mean(mem.filter(m => m.post?.ratings?.[k]).map(m => m.post.ratings[k]));
+  return `<section class="panel"><h2>Individual tests</h2><div class="grid">
+    <div><div class="stat">${both.length}</div><span class="muted">students with warm-up and final test</span></div>
+    <div><div class="stat">${f2(mean(both.map(m => m.pre.score)))}</div><span class="muted">mean warm-up score (of 8)</span></div>
+    <div><div class="stat">${f2(mean(both.map(m => m.post.score)))}</div><span class="muted">mean final score (of 8)</span></div>
+    <div><div class="stat">${f2(ratings("learn"))} · ${f2(ratings("real"))} · ${f2(ratings("team"))}</div><span class="muted">mean agreement (1–5): learned · realistic · discussion changed my reading</span></div></div></section>`;
+}
+
+/* ---------- exports ---------- */
+const csvCell = v => { const s = String(v ?? ""); return /[",\n\r;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+function dl(name, text, type = "text/csv"){ const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([type === "text/csv" ? "﻿" + text : text], { type })); a.download = name; a.click(); }
+const toCsv = t => t.map(r => r.map(csvCell).join(",")).join("\r\n");
+const current = () => build(ROWS.filter(r => !$("#sessFilter").value || r.session === $("#sessFilter").value));
+const fit = (moves, type) => moves && moves.length ? moves.filter(m => MOVE_TYPE[m] === type).length / moves.length : "";
+
+$("#exInd").onclick = () => {
+  const { teams } = current(), out = [["cohort","content_version","session","team","member","team_size","solo","quarter","hand","n_true_cards",
+    "card1","card1_truth","card1_designed_kind","card1_label","card1_weight","card2","card2_truth","card2_designed_kind","card2_label","card2_weight",
+    "labels_correct","weight_true_minus_other","complexity","change","error","error_complexity_signed","error_change_signed","type","type_designed","type_correct","confidence","seconds",
+    "team_complexity","team_change","team_error","team_type","distance_to_team","pre_form","pre_score","post_form","post_score","played_before","novo_news","belbin","nominee","self_nominated","nominee_true_cards","nominee_confidence","nominee_distance_to_team"]];
+  for (const tm of teams) for (const m of Object.values(tm.members)){
+    if (m.consent !== "yes") continue;
+    for (const q of [1,2,3,4]){ const r = m.ind[q]; if (!r) continue;
+      const c = r.cards, t = tm.quarters[q], tr = c.filter(x => x.truth === "T"), o = c.filter(x => x.truth !== "T");
+      out.push([r.cohort, r.contentVersion, tm.session, tm.team, m.member, tm.n, tm.solo ? 1 : 0, q, r.hand, tr.length,
+        ...[0,1].flatMap(i => c[i] ? [c[i].id, c[i].truth, c[i].epi, c[i].label, c[i].weight] : ["","","","",""]),
+        c.filter(x => x.label === x.epi).length, tr.length && o.length ? mean(tr.map(x => x.weight)) - mean(o.map(x => x.weight)) : "",
+        r.cx, r.ch, errOf(r, q), r.cx - TRUTH[q].cx, r.ch - TRUTH[q].ch, r.type, TRUTH[q].key, r.type === TRUTH[q].key ? 1 : 0, r.conf, r.sec,
+        t?.cx ?? "", t?.ch ?? "", t ? errOf(t, q) : "", t?.type ?? "", t ? Math.abs(t.cx - r.cx) + Math.abs(t.ch - r.ch) : "",
+        m.pre?.form ?? "", m.pre?.score ?? "", m.post?.form ?? "", m.post?.score ?? "", m.pre?.played ?? "", m.pre?.news ?? "", m.pre?.belbin ?? "",
+        ...(() => { const v = m.inf ? m.inf[q] : undefined; if (v === undefined || v === null) return ["","","","",""]; const nm = v > 0 ? tm.members[v] : null, nr = nm && nm.ind[q];
+          return [v, v === m.member ? 1 : 0, nTrue(nr) ?? "", nr ? nr.conf : "", nr && t ? Math.abs(t.cx - nr.cx) + Math.abs(t.ch - nr.ch) : ""]; })()]);
+    } }
+  dl("weather-individual-quarters.csv", toCsv(out));
+};
+$("#exTeam").onclick = () => {
+  const { teams } = current(), out = [["cohort","session","team","team_size","solo","quarter","complexity","change","error","type","type_designed","type_correct","confidence",
+    "moves","contract_target","forecast_question","disagreed","insider_card","slack_start","cost","delta","position","seconds_deciding",
+    "move_fit_designed","move_fit_own","members_locked_consenting","mean_member_error","best_member_error","worst_member_error","gain_over_mean","gain_over_best","true_signals_held","mean_member_confidence",
+    "reading_bonus_total","final_score","nominations","nominations_shared","top_nominee","top_nominee_share","top_nominee_true_cards","top_nominee_confidence",
+    "max_true_cards_in_team","max_confidence_in_team","nominations_to_best_informed","nominations_to_most_confident","member_closest_to_team","closest_member_true_cards","closest_member_confidence"]];
+  for (const tm of teams){
+    if (tm.teamConsent !== "yes") continue;
+    for (const q of [1,2,3,4]){ const t = tm.quarters[q]; if (!t) continue; const s = quarterStats(tm, q, true);
+      out.push([t.cohort, tm.session, tm.team, tm.n, tm.solo ? 1 : 0, q, t.cx, t.ch, errOf(t, q), t.type, TRUTH[q].key, t.type === TRUTH[q].key ? 1 : 0, t.conf,
+        (t.moves || []).join(" "), t.cjTarget || "", t.fq || "", t.disagree || "", t.insider ? 1 : 0, t.slackStart, t.cost, t.delta, t.position, t.secDecide,
+        fit(t.moves, TRUTH[q].key), fit(t.moves, t.type), s.nLocked, f2(s.meanErr), s.best ?? "", s.worst ?? "", f2(s.gainMean), f2(s.gainBest), s.trueHeld, f2(s.meanConf),
+        tm.final?.bonus ?? "", tm.final?.final ?? "",
+        ...(() => { const i = influenceStats(tm, q, true); return [i.nNoms, i.shared, i.top ?? "", f2(i.topShare), i.topTrue ?? "", i.topConf ?? "", i.maxTrue ?? "", i.maxConf ?? "", i.toBest, i.toConf, i.closest, i.closestTrue ?? "", i.closestConf ?? ""]; })()]); } }
+  dl("weather-team-quarters.csv", toCsv(out));
+};
+$("#exPers").onclick = () => {
+  const { teams } = current(), out = [["session","team","member","team_size","solo","played_before","novo_news","belbin","form_order","pre_form","pre_score","pre_seconds","post_form","post_score","post_seconds",
+    "retest_form","retest_score","quarters_read","mean_error","labels_correct_share","rating_learn","rating_real","rating_team"]];
+  for (const tm of teams) for (const m of Object.values(tm.members)){
+    if (m.consent !== "yes") continue;
+    const rs = Object.values(m.ind), cards = rs.flatMap(r => r.cards);
+    out.push([tm.session, tm.team, m.member, tm.n, tm.solo ? 1 : 0, m.pre?.played ?? "", m.pre?.news ?? "", m.pre?.belbin ?? "", (m.pre?.formOrder || []).join(""), m.pre?.form ?? "", m.pre?.score ?? "", m.pre?.sec ?? "",
+      m.post?.form ?? "", m.post?.score ?? "", m.post?.sec ?? "", m.retest?.form ?? "", m.retest?.score ?? "", rs.length, f2(mean(rs.map(r => errOf(r, r.q)))),
+      cards.length ? f2(cards.filter(c => c.label === c.epi).length / cards.length) : "", m.post?.ratings?.learn ?? "", m.post?.ratings?.real ?? "", m.post?.ratings?.team ?? ""]);
+  }
+  dl("weather-students.csv", toCsv(out));
+};
+$("#exCode").onclick = () => {
+  const { teams } = current(), items = [], key = [];
+  for (const tm of teams){
+    for (const m of Object.values(tm.members)) if (m.consent === "yes" && m.post) items.push({ src:[tm.session, tm.team, m.member, "student"], text:m.post.reflection || {} });
+    if (tm.teamConsent === "yes") for (const q of [1,2,3,4]){ const t = tm.quarters[q]; if (t) items.push({ src:[tm.session, tm.team, "", "team quarter " + q], text:{ why:t.why, disagreement:t.disNote } }); }
+  }
+  const shuffled = items.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  const rows = [["code","kind","text_1","text_2","text_3"]];
+  shuffled.forEach((x, i) => { const code = "R" + String(i + 1).padStart(3, "0"); const v = Object.values(x.text);
+    rows.push([code, x.src[3].startsWith("team") ? "team justification" : "student reflection", v[0] ?? "", v[1] ?? "", v[2] ?? ""]); key.push([code, ...x.src]); });
+  dl("weather-coding.csv", toCsv(rows)); setTimeout(() => dl("weather-coding-key.csv", toCsv([["code","session","team","member","source"], ...key])), 500);
+};
+$("#exAll").onclick = () => dl("weather-all-rows.json", JSON.stringify(ROWS, null, 1), "application/json");
+
+refresh();
+</script>
+</body>
+</html>
