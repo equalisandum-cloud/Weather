@@ -256,7 +256,7 @@ function progressView(teams){
   return `<section class="panel"><h2>3. Progress</h2>${missingNote(teams)}<div class="tablewrap"><table><tr><th>Team</th><th>Players</th><th>Phones joined</th><th>Phone readings</th><th>Team decisions</th><th>Final</th><th>Post-tests</th></tr>
     ${teams.map(tm => { const mem = Object.values(tm.members);
       return `<tr><td>${esc(tm.session)} · <b>${esc(tm.team)}</b>${tm.solo ? " (solo)" : ""}</td><td>${tm.n ?? ""}</td><td>${mem.filter(m => m.pre).length}</td><td>${mem.reduce((x, m) => x + Object.keys(m.ind).length, 0)}</td><td>${Object.keys(tm.quarters).length} of 4</td>
-      <td>${tm.final ? `${tm.final.final} (${tm.final.positionMoves} + ${tm.final.bonus})` : ""}</td><td>${mem.filter(m => m.post).length}</td></tr>`; }).join("")}</table></div></section>`;
+      <td>${tm.final ? `${tm.final.final} (${tm.final.positionMoves} + ${tm.final.bonus}${tm.final.slackBonus !== undefined ? " + " + tm.final.slackBonus : ""})` : ""}</td><td>${mem.filter(m => m.post).length}</td></tr>`; }).join("")}</table></div></section>`;
 }
 const HAND_COL = { clean:"#15803D", mixed:"#B7791F", noisy:"#A3281D" };
 function pathSVG(teams, opt = {}){
@@ -365,14 +365,14 @@ function stepTypes(teams){
 }
 function stepStructure(teams){
   const zero = teams.filter(tm => [1,2,3,4].some(q => tm.quarters[q] && tm.quarters[q].slackEnd === 0));
-  return `${missingNote(teams)}<p class="lead">Structural moves, a new department with an integrator or an acquisition, are slow and sticky: they start working a quarter later and keep costing slack every quarter after. Protection and information moves are quick but do not last. Slack is the organization's spare capacity to respond; once it is gone, the team can only watch.</p>
-    <p>This mirrors a central tension in organization theory. A more complex environment calls for more specialised units and more integration (Lawrence and Lorsch's differentiation and integration, in Daft's chapter), and owning a supplier reduces dependence on it (resource dependence). But each commitment also reduces flexibility.${zero.length ? ` Teams that ran out of slack at some point: <b>${zero.map(t => esc(t.team)).join(", ")}</b>.` : ""}</p>
-    <div class="tablewrap"><table><tr><th>Team</th><th>Structural moves</th><th>Slack at the start of each quarter</th><th>Quarters with no moves</th><th>Market position</th><th>Reading bonus</th><th>Final</th></tr>
+  return `${missingNote(teams)}<p class="lead">Structural moves, a new department with an integrator or an acquisition, are slow and sticky: they start working a quarter later and keep costing slack every quarter after. Protection moves are quick but do not last, and they cost market position if they turn out not to be needed: stock written off, minimum volumes paid, lobbying that draws criticism. Slack is the organization's spare capacity to respond. Once it is gone, the team can only watch; slack kept to the end counted towards the final score.</p>
+    <p>Organizational slack, resources beyond what current operations need, is what lets an organization absorb shocks and try new things (Cyert and March; Bourgeois, 1981). Spending it on the wrong front also spends management attention, which is just as scarce (Ocasio's attention-based view). This mirrors a central tension in organization theory. A more complex environment calls for more specialised units and more integration (Lawrence and Lorsch's differentiation and integration, in Daft's chapter), and owning a supplier reduces dependence on it (resource dependence). But each commitment also reduces flexibility.${zero.length ? ` Teams that ran out of slack at some point: <b>${zero.map(t => esc(t.team)).join(", ")}</b>.` : ""}</p>
+    <div class="tablewrap"><table><tr><th>Team</th><th>Structural moves</th><th>Slack at the start of each quarter</th><th>Quarters with no moves</th><th>Market position</th><th>Reading bonus</th><th>Slack bonus</th><th>Final</th></tr>
     ${teams.map(tm => { const qs = [1,2,3,4].filter(q => tm.quarters[q]);
       const struct = qs.flatMap(q => (tm.quarters[q].moves || []).filter(m => m === "in" || m === "aq").map(m => (m === "in" ? "integrator" : "acquisition") + " (Q" + q + ")"));
       return `<tr><td><b>${esc(tm.team)}</b></td><td>${struct.join(", ") || "none"}</td><td>${qs.map(q => tm.quarters[q].slackStart).join(" → ")}</td><td>${qs.filter(q => !(tm.quarters[q].moves || []).length).length}</td>
-        <td>${tm.final ? tm.final.positionMoves : qs.length ? tm.quarters[qs[qs.length - 1]].position : ""}</td><td>${tm.final ? "+" + tm.final.bonus : ""}</td><td>${tm.final ? "<b>" + tm.final.final + "</b>" : ""}</td></tr>`; }).join("")}</table></div>
-    ${qsBox(["Which team committed to structure earliest, and did it pay off?", "Did running low on slack change how carefully you read the environment?", "Where do you see the same trade-off between commitment and flexibility at Novo, for example in manufacturing capacity?"])}
+        <td>${tm.final ? tm.final.positionMoves : qs.length ? tm.quarters[qs[qs.length - 1]].position : ""}</td><td>${tm.final ? "+" + tm.final.bonus : ""}</td><td>${tm.final && tm.final.slackBonus !== undefined ? "+" + tm.final.slackBonus : ""}</td><td>${tm.final ? "<b>" + tm.final.final + "</b>" : ""}</td></tr>`; }).join("")}</table></div>
+    ${qsBox(["Which team committed to structure earliest, and did it pay off?", "Which moves did you buy that were never needed? What made them look necessary at the time?", "Did running low on slack change how carefully you read the environment?", "Where do you see the same trade-off between commitment and flexibility at Novo, for example in manufacturing capacity?"])}
     ${notes(`<p>The integrator only pays off when the team itself reads complexity as 4 or higher: structure helps only if the organization also sees the environment it was built for. A team with an integrator that kept reading the environment as simple paid overhead for nothing. Look for that case.</p>
       <p>The reading bonus rewards accurate perception separately from the moves. Teams with a strong market position but a low bonus were lucky; teams with a high bonus but a weak market position read well but acted poorly. Both are worth a sentence.</p>`)}`;
 }
@@ -382,7 +382,8 @@ function leaderRows(teams){
     const err = [1,2,3,4].reduce((a, q) => a + errOf(tm.quarters[q], q), 0);
     const pos = tm.final ? tm.final.positionMoves : tm.quarters[4].position;
     const bonus = tm.final ? tm.final.bonus : [1,2,3,4].filter(q => errOf(tm.quarters[q], q) <= 2).length;
-    return { tm, err, pos, bonus, final:pos + bonus };
+    const sb = tm.final ? (tm.final.slackBonus ?? 0) : Math.floor((tm.quarters[4].slackEnd || 0) / 2);
+    return { tm, err, pos, bonus, sb, final:tm.final ? tm.final.final : pos + bonus + sb };
   });
 }
 function stepLeaderboard(teamsHere){
@@ -392,13 +393,13 @@ function stepLeaderboard(teamsHere){
   const who = x => `<b>${esc(x.tm.team)}</b>${x.tm.solo ? " (solo)" : ""}${lbAll ? `<br><span class="small muted">${esc(x.tm.cohort || "")} · ${esc(x.tm.session)}</span>` : ""}`;
   const readers = rank(rows, "err", 1), scores = rank(rows, "final", -1);
   return `<div class="row"><button class="btn ${lbAll ? "" : "primary"}" onclick="lbAll=false;refresh()">This session</button><button class="btn ${lbAll ? "primary" : ""}" onclick="lbAll=true;refresh()">All sessions and years loaded</button></div>
-    <p class="lead">Two rankings, because the game rewards two different things. <b>Best readers</b> ranks teams by how close their readings came to the true environment over all four quarters (total distance; lower is better). <b>Best final score</b> ranks market position plus the reading bonus. A team can read the environment well and still act poorly, or the other way round.</p>
+    <p class="lead">Two rankings, because the game rewards two different things. <b>Best readers</b> ranks teams by how close their readings came to the true environment over all four quarters (total distance; lower is better). <b>Best final score</b> ranks market position plus the reading bonus plus the slack bonus. A team can read the environment well and still act poorly, or the other way round.</p>
     <div class="grid" style="align-items:start">
       <div><h3>Best readers</h3><div class="tablewrap"><table><tr><th>#</th><th>Team</th><th>Total distance from the true environment</th><th>Reading bonus</th></tr>
         ${readers.map(x => `<tr><td>${x.r}</td><td>${who(x)}</td><td>${x.err}</td><td>+${x.bonus}</td></tr>`).join("")}</table></div></div>
-      <div><h3>Best final score</h3><div class="tablewrap"><table><tr><th>#</th><th>Team</th><th>Market position</th><th>Reading bonus</th><th>Final</th></tr>
-        ${scores.map(x => `<tr><td>${x.r}</td><td>${who(x)}</td><td>${x.pos > 0 ? "+" : ""}${x.pos}</td><td>+${x.bonus}</td><td><b>${x.final}</b></td></tr>`).join("")}</table></div></div></div>
-    <p class="small muted">Only teams that finished all four quarters are ranked. Ties are broken by the smaller total distance.${lbAll ? " The all-time list covers every row loaded into this dashboard on this computer; load earlier years' files to include them." : ""}</p>
+      <div><h3>Best final score</h3><div class="tablewrap"><table><tr><th>#</th><th>Team</th><th>Market position</th><th>Reading bonus</th><th>Slack bonus</th><th>Final</th></tr>
+        ${scores.map(x => `<tr><td>${x.r}</td><td>${who(x)}</td><td>${x.pos > 0 ? "+" : ""}${x.pos}</td><td>+${x.bonus}</td><td>+${x.sb}</td><td><b>${x.final}</b></td></tr>`).join("")}</table></div></div></div>
+    <p class="small muted">Only teams that finished all four quarters are ranked. Ties are broken by the smaller total distance.${lbAll ? " The all-time list covers every row loaded into this dashboard on this computer; load earlier years' files to include them. Final scores from games played under different scoring rules (an older content version) are not strictly comparable; the best-readers ranking is." : ""}</p>
     ${qsBox(["Did the best readers also get the best final score? If not, what went wrong between reading and acting?", "What did the top team do differently in the quarter where others went wrong?"])}
     ${notes(`<p>Show the leaderboard near the end, after the analysis, so the discussion has been about reading the environment rather than about points. If the two rankings differ, that gap is the best lead-in to the takeaways: perceiving the environment and responding to it are separate skills.</p>`)}`;
 }
@@ -419,7 +420,8 @@ function stepTakeaways(teams){
       <li><b>Daft:</b> uncertainty comes from complexity (how many different sectors matter) and rate of change (how fast they shift). Each combination calls for a different structure. Did your moves match your own reading?</li>
       <li><b>Milliken:</b> not knowing what is happening, what it means, and what to do are three different problems with different remedies.</li>
       <li><b>Daft and Weick:</b> organizations act on the environment they interpret, not on the environment as it is. Your paths show the gap between the two.</li>
-      <li><b>Groups as information processors:</b> teams can pool what their members know, or lose it in discussion, depending on who speaks and who is believed.</li></ul></div></div>
+      <li><b>Groups as information processors:</b> teams can pool what their members know, or lose it in discussion, depending on who speaks and who is believed.</li>
+      <li><b>Slack and attention:</b> spare resources and management attention are both limited. Acting on a misread environment spends them on the wrong front.</li></ul></div></div>
     <div class="qs"><b>For your portfolio.</b> Save your team record from the team device and your personal record from your phone; they go in an appendix. A good analysis has four steps: (1) find your biggest misreading in the records; (2) explain it with Milliken's types and Daft's framework, naming the signals that misled you; (3) compare it with how Novo has actually responded to a similar recent change, using sources from the last 12 months; (4) judge which explains Novo's response better, adaptation to the environment as it is, or management's perception of it.</div>
     ${notes(`<p>End by asking two or three students what they will write about. It surfaces good portfolio topics for the others, and it makes the link from the game to the assignment explicit.</p>`)}`;
 }
@@ -488,7 +490,7 @@ $("#exTeam").onclick = () => {
   const { teams } = current(), out = [["cohort","session","team","team_size","solo","quarter","complexity","change","error","type","type_designed","type_correct","confidence",
     "moves","contract_target","forecast_question","disagreed","insider_card","slack_start","cost","delta","market_position","seconds_deciding",
     "move_fit_designed","move_fit_own","members_locked_consenting","mean_member_error","best_member_error","worst_member_error","gain_over_mean","gain_over_best","true_signals_held","mean_member_confidence",
-    "reading_bonus_total","final_score","nominations","nominations_shared","top_nominee","top_nominee_share","top_nominee_true_cards","top_nominee_confidence",
+    "reading_bonus_total","slack_bonus","final_score","nominations","nominations_shared","top_nominee","top_nominee_share","top_nominee_true_cards","top_nominee_confidence",
     "max_true_cards_in_team","max_confidence_in_team","nominations_to_best_informed","nominations_to_most_confident","member_closest_to_team","closest_member_true_cards","closest_member_confidence"]];
   for (const tm of teams){
     if (tm.teamConsent !== "yes") continue;
@@ -496,7 +498,7 @@ $("#exTeam").onclick = () => {
       out.push([t.cohort, tm.session, tm.team, tm.n, tm.solo ? 1 : 0, q, t.cx, t.ch, errOf(t, q), t.type, TRUTH[q].key, t.type === TRUTH[q].key ? 1 : 0, t.conf,
         (t.moves || []).join(" "), t.cjTarget || "", t.fq || "", t.disagree || "", t.insider ? 1 : 0, t.slackStart, t.cost, t.delta, t.position, t.secDecide,
         fit(t.moves, TRUTH[q].key), fit(t.moves, t.type), s.nLocked, f2(s.meanErr), s.best ?? "", s.worst ?? "", f2(s.gainMean), f2(s.gainBest), s.trueHeld, f2(s.meanConf),
-        tm.final?.bonus ?? "", tm.final?.final ?? "",
+        tm.final?.bonus ?? "", tm.final?.slackBonus ?? "", tm.final?.final ?? "",
         ...(() => { const i = influenceStats(tm, q, true); return [i.nNoms, i.shared, i.top ?? "", f2(i.topShare), i.topTrue ?? "", i.topConf ?? "", i.maxTrue ?? "", i.maxConf ?? "", i.toBest, i.toConf, i.closest, i.closestTrue ?? "", i.closestConf ?? ""]; })()]); } }
   dl("weather-team-quarters.csv", toCsv(out));
 };

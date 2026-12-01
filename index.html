@@ -83,7 +83,7 @@ svg text{font-family:var(--ui)}
    ===================================================================== */
 const CONFIG = {
   cohort: "OT-2027",              // change every time you run the course
-  contentVersion: 1,              // change whenever you change briefings, signals, scoring or tests
+  contentVersion: 2,              // change whenever you change briefings, signals, scoring or tests
   dataVersion: 1,
   googleForm: { action: "https://docs.google.com/forms/d/e/1FAIpQLScPIzsTyRCjGwc_bC5BOpYZF8J6WR8x0RyzhZ_mis3BCbMjGA/formResponse", entryId: "entry.1093228503" },   // e.g. "https://docs.google.com/forms/d/e/XXXX/formResponse", "entry.123456789"
   googleFormColumns: { session: "", team: "", member: "", kind: "", consent: "" }, // optional extra columns (entry IDs)
@@ -160,9 +160,9 @@ const MOVES = [
   {id:"bs", name:"Boundary spanner", cost:2, once:true, timing:"Lasting, from next quarter", theory:"A role that links the organization to its environment: it brings information in and represents the organization outward.", game:"From next quarter, your team device shows an Insider card each quarter."},
   {id:"fc", name:"Forecasting and planning", cost:1, timing:"Once", theory:"Planning and scenario work, used when the environment changes fast and surprises are costly.", game:"Ask one yes/no question about next quarter. The answer is true, but only as useful as your question."},
   {id:"co", name:"Cooptation", cost:1, timing:"Lasting", theory:"Bringing representatives of outside groups onto a board or advisory panel to gain their support.", game:"Lasting goodwill. It can soften events in which patients, doctors or regulators play a part."},
-  {id:"bu", name:"Buffering", cost:2, timing:"This quarter and next", theory:"Units or stocks that absorb shocks so the core operations can run undisturbed.", game:"Protects against shocks to supply or demand, this quarter and next."},
-  {id:"cj", name:"Contract or joint venture", cost:2, timing:"This quarter and next", theory:"A formal agreement that secures a resource or partner without owning it: a resource-dependence strategy.", game:"Secures the supplier or partner you name, this quarter and next."},
-  {id:"lo", name:"Lobbying or trade association", cost:2, timing:"This quarter and next", theory:"Political activity that tries to shape the environment rather than adapt to it.", game:"Influence over regulation and prices, this quarter and next. If nothing regulatory happens, the slack is gone."},
+  {id:"bu", name:"Buffering", cost:2, timing:"This quarter and next", theory:"Units or stocks that absorb shocks so the core operations can run undisturbed.", game:"Protects against shocks to supply or demand, this quarter and next.", risk:"If no shock comes in either quarter, the stock is written off: −1 market position."},
+  {id:"cj", name:"Contract or joint venture", cost:2, timing:"This quarter and next", theory:"A formal agreement that secures a resource or partner without owning it: a resource-dependence strategy.", game:"Secures the supplier or partner you name, this quarter and next.", risk:"If the contract is not needed in either quarter, you still pay its minimum volumes: −1 market position."},
+  {id:"lo", name:"Lobbying or trade association", cost:2, timing:"This quarter and next", theory:"Political activity that tries to shape the environment rather than adapt to it.", game:"Influence over regulation and prices, this quarter and next.", risk:"If no regulatory decision comes in either quarter, the lobbying draws public criticism: −1 market position."},
   {id:"in", name:"New department + integrator", cost:3, once:true, overhead:true, timing:"Lasting, from next quarter · −1 slack per quarter", theory:"Complexity calls for more specialised departments (differentiation), which then need integrators.", game:"Works from next quarter, but pays off only in quarters where you read complexity as 4 or higher."},
   {id:"aq", name:"Acquisition", cost:3, once:true, overhead:true, timing:"Lasting, from next quarter · −1 slack per quarter", theory:"Ownership, the strongest linkage, used to secure a resource you depend on. Buying a supplier is vertical integration.", game:"Secures supply permanently from next quarter."}
 ];
@@ -261,7 +261,7 @@ const nums6 = [1,2,3,4,5,6].map(n => [n, String(n)]);
    STATE AND SUBMISSION
    ===================================================================== */
 let S = null;
-const BUILD = "2026-12-01c";   // shown at the bottom of every screen, to check that a device has the latest version
+const BUILD = "2026-12-01d";   // shown at the bottom of every screen, to check that a device has the latest version
 /* Each browser tab keeps its own game (sessionStorage), so a team device and test phones can run in tabs of one
    browser. A copy is also kept per role (localStorage), so a phone or laptop can resume after the tab is closed. */
 const KEYS = { team:"rtw-v1-team", solo:"rtw-v1-team", member:"rtw-v1-member", retest:"rtw-v1-retest" }, TAB = "rtw-v1-tab";
@@ -368,40 +368,54 @@ function pathSVG(paths){
 /* =====================================================================
    SCORING (team decisions)
    ===================================================================== */
+/* Scores one quarter. Returns the change in market position, the lines to show, and which two-quarter moves
+   (buffering, contracts, lobbying, written as "bu@2") paid off this quarter. */
 function scoreQuarter(q, st, cx){
   const b = k => st.bought[k] || [];
   const inPlace = k => b(k).some(x => x < q), now = k => b(k).includes(q), any = k => b(k).some(x => x <= q);
-  const cjAt = (qs, tgt) => (st.cj || []).some(c => qs.includes(c.q) && c.target === tgt);
-  const notes = []; let d = 0, hit = false;
-  const add = (cond, text, v) => { if (cond){ d += v; hit = true; notes.push([text, v]); } };
+  const cjs = (qs, tgt) => (st.cj || []).filter(c => qs.includes(c.q) && c.target === tgt);
+  const notes = [], paid = []; let d = 0, hit = false;
+  const add = (cond, text, v, ids = []) => { if (cond){ d += v; hit = true; notes.push([text, v]); paid.push(...ids); } return !!cond; };
   const integ = inPlace("in") && cx >= 4;
   if (q === 1){
-    add(now("bu"), "Buffering this quarter", 2);
-    add(cjAt([1], "supplier"), "Contract with a second supplier this quarter", 1);
+    add(now("bu"), "Buffering this quarter", 2, ["bu@1"]);
+    const c = cjs([1], "supplier"); add(c.length, "Contract with a second supplier this quarter", 1, c.map(x => "cj@" + x.q));
     if (!hit) add(true, "No protection against the supply shock", -2);
   }
   if (q === 2){
     add(any("co"), "Cooptation in place", 1);
     add(inPlace("bs"), "Boundary spanner in place", 1);
-    if (now("lo")) notes.push(["Lobbying this quarter: the slack went on a false alarm", 0]);
-    if (!notes.length) notes.push(["No gain and no penalty this quarter", 0]);
+    if (now("lo")) notes.push(["Lobbying this quarter: no vote is coming, so far it has achieved nothing", 0]);
+    if (!notes.length) notes.push(["No gain and no penalty from the event this quarter", 0]);
   }
   if (q === 3){
     add(b("fc").includes(2), "Forecasting used in quarter 2", 1);
     add(inPlace("bs"), "Boundary spanner in place", 1);
-    if (inPlace("aq")) add(true, "Acquisition secures capacity", 2); else add(cjAt([2, 3], "supplier"), "Supply contract in quarter 2 or 3", 1);
+    const c = cjs([2, 3], "supplier"), bu = b("bu").filter(x => x === 2 || x === 3);
+    if (!add(inPlace("aq"), "Acquisition secures capacity", 2))
+      if (!add(c.length, "Supply contract in quarter 2 or 3 secures capacity", 1, c.map(x => "cj@" + x.q)))
+        add(bu.length, "Buffer stock from quarter 2 or 3 covers the capacity squeeze", 1, bu.map(x => "bu@" + x));
     add(integ, "Integrator in effect, and you read complexity as 4 or higher", 1);
     if (!hit) add(true, "None of these", -2);
   }
   if (q === 4){
-    add(b("lo").some(x => x >= 3), "Lobbying in quarter 3 or 4", 2);
+    const lo = b("lo").filter(x => x >= 3); add(lo.length, "Lobbying in quarter 3 or 4", 2, lo.map(x => "lo@" + x));
     add(any("co"), "Cooptation in place", 1);
-    add(cjAt([4], "distributor"), "Partnership with the distributor this quarter", 2);
+    const c = cjs([3, 4], "distributor"); add(c.length, "Partnership with the distributor", 2, c.map(x => "cj@" + x.q));
     add(integ, "Integrator in effect, and you read complexity as 4 or higher", 1);
     if (!hit) add(true, "None of these", -3);
   }
-  return { d, notes };
+  return { d, notes, paid };
 }
+/* Buffering, contracts and lobbying cover the quarter they are bought and the next. If one has paid off in
+   neither quarter when its cover ends, it costs 1 market position. */
+const EXPIRY = { bu:"Buffer stock from quarter %b was never needed and is written off", cj:"The contract from quarter %b was never needed, but its minimum volumes are paid", lo:"Lobbying from quarter %b met no regulatory decision and drew public criticism" };
+function expiries(q, st){
+  const out = [], inst = [...["bu","lo"].flatMap(k => (st.bought[k] || []).map(b => [k, b])), ...(st.cj || []).map(c => ["cj", c.q])];
+  for (const [k, b] of inst) if (Math.min(b + 1, 4) === q && !(st.paid || []).includes(k + "@" + b)) out.push([EXPIRY[k].replace("%b", b), -1]);
+  return out;
+}
+const slackBonus = slack => Math.floor(slack / 2);
 function readingBonus(path){ return [1,2,3,4].filter(q => path[q] && errOf(path[q], q) <= 2).length; }
 
 /* =====================================================================
@@ -416,7 +430,7 @@ function teamSection(){
   const path = Object.fromEntries(qs.map(q => [q, S.decisions[q]])), bonus = readingBonus(path);
   const members = solo ? [S.member] : Array.from({length:S.n}, (_, i) => i + 1);
   return `<h2>${solo ? "Your decisions" : "The team's readings and decisions"}</h2>
-    <p>Market position <b>${S.pos > 0 ? "+" : ""}${S.pos}</b> · reading bonus <b>+${bonus}</b> · final <b>${S.pos + bonus}</b> · slack left <b>${S.slack}</b></p>
+    <p>Market position <b>${S.pos > 0 ? "+" : ""}${S.pos}</b> · reading bonus <b>+${bonus}</b> · slack bonus <b>+${slackBonus(S.slack)}</b> (${S.slack} slack left) · final <b>${S.pos + bonus + slackBonus(S.slack)}</b></p>
     ${pathSVG([{label:"True environment", strong:true, pts:Object.fromEntries([1,2,3,4].map(q => [q, QUARTERS[q].truth]))}, {label:solo ? "Your reading" : "Team reading", pts:path}])}
     <div class="tablewrap"><table><tr><th>Quarter</th><th>${solo ? "You" : "Team"}</th><th>True</th><th>Off by</th><th>Uncertainty (${solo ? "you" : "team"} / designed)</th><th>Moves</th><th>Score</th></tr>
     ${qs.map(q => { const d = S.decisions[q], t = QUARTERS[q].truth;
@@ -515,6 +529,7 @@ const SCREENS = {
         <li><b>Individual reading.</b> Each of you reads your own two signals on your phone, judges them, rates the environment and locks your reading. Do not show your screen to the others yet.</li>
         <li><b>Team discussion.</b> Read your signals aloud, agree on a team reading and choose up to two moves on this device. Then each of you answers one short question on your phone.</li>
         <li><b>Reveal.</b> This device shows what happened and a code. Type the code on your phones to see whether your own signals were true.</li></ol></details>
+      ${scoringHelp()}
       <button class="btn primary" data-act="teamStart">Everyone has finished the warm-up: start quarter 1</button></div>`;
   },
   brief(){
@@ -552,8 +567,8 @@ const SCREENS = {
     const path = Object.fromEntries([1,2,3,4].map(q => [q, S.decisions[q]]));
     const bonus = readingBonus(path);
     return `<h1>How did you read the weather?</h1>
-      <div class="panel"><div class="stats"><div class="stat">Market position<b>${S.pos > 0 ? "+" : ""}${S.pos}</b></div><div class="stat">Reading bonus<b>+${bonus}</b></div><div class="stat">Final<b>${S.pos + bonus}</b></div></div>
-      <p class="small muted">Market position comes from your moves: each quarter's event raised or lowered it. The reading bonus gives +1 for each quarter in which your reading was within 2 points of the true environment (complexity and change differences added).</p>
+      <div class="panel"><div class="stats"><div class="stat">Market position<b>${S.pos > 0 ? "+" : ""}${S.pos}</b></div><div class="stat">Reading bonus<b>+${bonus}</b></div><div class="stat">Slack bonus<b>+${slackBonus(S.slack)}</b></div><div class="stat">Final<b>${S.pos + bonus + slackBonus(S.slack)}</b></div></div>
+      <p class="small muted">Market position comes from your moves: each quarter's event raised or lowered it. The reading bonus gives +1 for each quarter in which your reading was within 2 points of the true environment (complexity and change differences added). The slack bonus gives +1 for every 2 slack you kept (${S.slack} left): spare resources are a buffer for whatever comes next.</p>
       ${pathSVG([{label:"True environment", strong:true, pts:Object.fromEntries([1,2,3,4].map(q => [q, QUARTERS[q].truth]))}, {label:S.role === "solo" ? "Your reading" : "Your team's reading", pts:path}])}
       <div class="tablewrap"><table><tr><th>Quarter</th><th>${S.role === "solo" ? "You" : "Team"}</th><th>True</th><th>Off by</th><th>Main uncertainty (yours / designed)</th></tr>
       ${[1,2,3,4].map(q => `<tr><td>${q}</td><td>${path[q].cx}/${path[q].ch}</td><td>${QUARTERS[q].truth.cx}/${QUARTERS[q].truth.ch}</td><td>${errOf(path[q], q)}</td><td>${esc(path[q].type)} / ${esc(QUARTERS[q].key)}</td></tr>`).join("")}</table></div></div>
@@ -663,9 +678,17 @@ const SCREENS = {
   }
 };
 
+function scoringHelp(){
+  return `<details><summary>How the score works</summary><ul>
+    <li><b>Market position.</b> Each quarter, what happens raises or lowers Novo's market position, depending on whether your moves prepared you for it.</li>
+    <li><b>Slack.</b> You start with ${CONFIG.startSlack} and get ${CONFIG.income} more each quarter. Moves cost slack. Every 2 slack you keep at the end adds 1 to your final score.</li>
+    <li><b>Moves that miss.</b> Buffering, contracts and lobbying cover two quarters. If one is not needed in either, it costs 1 market position: stock written off, minimum volumes paid, or public criticism. Structural moves (integrator, acquisition) cost 1 slack every quarter once in effect.</li>
+    <li><b>Reading bonus.</b> +1 for each quarter in which your team's reading was close to the true environment, revealed at the end.</li>
+    <li><b>Final score</b> = market position + reading bonus + slack bonus.</li></ul></details>`;
+}
 function insiderFor(q){ return q > 1 && QUARTERS[q].insider && (S.bought.bs || []).some(x => x < q) ? QUARTERS[q].insider : null; }
 function statsHTML(){ return `<div class="stats"><div class="stat">Slack<b>${S.slack}</b></div><div class="stat">Market position<b>${S.pos > 0 ? "+" : ""}${S.pos}</b></div></div>
-  <p class="small muted" style="margin-top:0">Slack is the spare resources your moves cost. Market position is Novo's standing with patients, payers, partners and supply: each quarter's event raises or lowers it, depending on whether your moves prepared you.</p>`; }
+  <p class="small muted" style="margin-top:0">Slack is the spare resources your moves cost; every 2 slack left at the end adds 1 to your final score. Market position is Novo's standing with patients, payers, partners and supply: each quarter's event raises or lowers it, depending on whether your moves prepared you.</p>`; }
 
 function decideHTML(){
   const q = S.q, solo = S.role === "solo", ins = insiderFor(q), owned = id => (S.bought[id] || []).length > 0;
@@ -687,10 +710,10 @@ function decideHTML(){
         <li><b>Head of Public Affairs</b> handles regulators, payers and patient groups. Asks: who outside can make or break this?</li>
         <li><b>Head of Strategy and Intelligence</b> watches competitors and trends. Asks: what would surprise us most?</li></ul></details></div>
     <div class="panel"><h2>The team's reading</h2>${readingInputs()}</div>`}
-    <div class="panel"><h2>Moves</h2><p class="small muted">Up to ${CONFIG.maxMoves} moves, paid from slack. You have <b>${S.slack}</b>. Doing nothing is allowed.</p>
+    <div class="panel"><h2>Moves</h2><p class="small muted">Up to ${CONFIG.maxMoves} moves, paid from slack. You have <b>${S.slack}</b>. Doing nothing is allowed, and slack you keep counts at the end.</p>
       ${MOVES.map(m => `<label class="move"><input type="checkbox" name="mv" value="${m.id}" ${m.once && owned(m.id) ? "disabled" : ""}>
         <span style="flex:1"><b>${esc(m.name)}</b> <span class="cost">· ${m.cost} slack</span> <span class="small muted">· ${esc(m.timing)}</span><br>
-        <span class="small mvgame">${m.once && owned(m.id) ? "Already in place." : esc(m.game)}</span>
+        <span class="small mvgame">${m.once && owned(m.id) ? "Already in place." : esc(m.game)}</span>${m.risk ? `<br><span class="small"><b>Risk:</b> ${esc(m.risk)}</span>` : ""}
         <details class="small" style="border:none;padding:2px 0;margin:0"><summary style="font-weight:400">In theory</summary>${esc(m.theory)}</details></span></label>
         ${m.id === "cj" ? `<div class="sub" id="cjbox" hidden><label class="block" for="cjt">With whom?</label><select id="cjt"><option value="">Choose</option>${CJ_TARGETS.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("")}</select></div>` : ""}
         ${m.id === "fc" ? `<div class="sub" id="fcbox" hidden><label class="block" for="fq">Your question about next quarter</label><select id="fq"><option value="">Choose</option>${FORECASTS.map(f => `<option value="${f.id}">${esc(f.text)}</option>`).join("")}</select></div>` : ""}`).join("")}
@@ -761,7 +784,10 @@ const ACT = {
     for (const m of moves) (S.bought[m] = S.bought[m] || []).push(q);
     if (cjt) S.cj.push({ q, target:cjt });
     const slackBefore = S.slack; S.slack -= cost;
-    const res = scoreQuarter(q, S, r.cx); S.pos += res.d;
+    const res = scoreQuarter(q, S, r.cx);
+    S.paid = [...(S.paid || []), ...res.paid];
+    for (const x of expiries(q, S)){ res.notes.push(x); res.d += x[1]; }
+    S.pos += res.d;
     S.decisions[q] = { cx:r.cx, ch:r.ch, type:r.type, conf:r.conf, moves, cjTarget:cjt || null, fq:fq || null, why, disagree:dis, disNote:solo ? "" : $("#disnote").value.trim() };
     S.results[q] = res;
     send("team", { q, n:solo ? 1 : S.n, solo, ...S.decisions[q], insider:!!insiderFor(q), slackStart:slackBefore, cost, slackEnd:S.slack, delta:res.d, notes:res.notes, position:S.pos,
@@ -779,7 +805,7 @@ const ACT = {
   teamFinal(){
     const c = val("tconsent"); if (!c) return err("Answer the question on research use.");
     const path = Object.fromEntries([1,2,3,4].map(q => [q, { cx:S.decisions[q].cx, ch:S.decisions[q].ch, type:S.decisions[q].type }]));
-    S.consent = c; send("teamfinal", { n:S.n, consent:c, path, bonus:readingBonus(path), positionMoves:S.pos, final:S.pos + readingBonus(path), slack:S.slack, bought:S.bought, cj:S.cj });
+    S.consent = c; send("teamfinal", { n:S.n, consent:c, path, bonus:readingBonus(path), positionMoves:S.pos, slack:S.slack, slackBonus:slackBonus(S.slack), final:S.pos + readingBonus(path) + slackBonus(S.slack), bought:S.bought, cj:S.cj });
     go("teamDone");
   },
 
@@ -833,7 +859,7 @@ const ACT = {
   },
   soloToPost(){
     const path = Object.fromEntries([1,2,3,4].map(q => [q, { cx:S.decisions[q].cx, ch:S.decisions[q].ch, type:S.decisions[q].type }]));
-    send("teamfinal", { n:1, solo:true, consent:S.consent, path, bonus:readingBonus(path), positionMoves:S.pos, final:S.pos + readingBonus(path), slack:S.slack, bought:S.bought, cj:S.cj });
+    send("teamfinal", { n:1, solo:true, consent:S.consent, path, bonus:readingBonus(path), positionMoves:S.pos, slack:S.slack, slackBonus:slackBonus(S.slack), final:S.pos + readingBonus(path) + slackBonus(S.slack), bought:S.bought, cj:S.cj });
     S.tPost = Date.now(); go("post");
   },
   postDone(){
@@ -854,7 +880,7 @@ const ACT = {
 };
 SCREENS.soloSetup = () => `<h1>Play alone</h1><div class="panel">
   <label class="block" for="sess">Session code (from your lecturer's screen)</label><input type="text" id="sess" value="${esc(params.get("s") || "")}" autocomplete="off" autofocus>
-  <p class="small muted">You read the signals and make the decisions yourself. It takes about an hour.</p>
+  <p class="small muted">You read the signals and make the decisions yourself. It takes about an hour.</p>${scoringHelp()}
   <div class="err" id="err"></div><button class="btn primary" data-act="soloCreate">Start</button></div>`;
 ACT.soloCreate = () => {
   const s = normCode($("#sess").value); if (!s) return err("Type the session code from your lecturer's screen.");

@@ -56,7 +56,7 @@ Open the game with `?test` at the end of the address. A bar at the bottom then s
 | 1:25–1:35 | Final test and reflection on the phones. Team devices submit their result, and every device saves its record for the portfolio (see below). |
 | 1:35–2:00 | Debrief from the dashboard (see below). |
 
-Tell the class at the start: keep your phone to yourself until you have locked your reading, then read your signals aloud in the discussion.
+Tell the class at the start: keep your phone to yourself until you have locked your reading, then read your signals aloud in the discussion. Walk through "How the score works" on the team device's start screen: students should know that slack has value and that unneeded moves cost something, but not which moves will pay off. Keep the theory behind those rules (organizational slack, the attention-based view) for the debrief.
 
 If a team device crashes, open it again in the same browser: the game resumes. If that fails, the dashboard shows each team's unlock codes so the phones can continue.
 
@@ -71,7 +71,7 @@ Load the data in the dashboard, choose the session, and click **Present**. This 
 3. **Did discussion help?** For each team, the average member's error, the best member's error and the team's error.
 4. **Naming the uncertainty.** The designed type of uncertainty each quarter against what teams and students chose, and how many moves fitted it.
 5. **Structure and slack.** Who committed to an integrator or acquisition, when, and what it did to their slack.
-6. **Leaderboard.** Two rankings: best readers (closest to the true environment over the four quarters) and best final score (market position plus reading bonus). A button switches between this session and every session and year loaded into the dashboard. Show it after the analysis, so the discussion is about reading the environment rather than points.
+6. **Leaderboard.** Two rankings: best readers (closest to the true environment over the four quarters) and best final score (market position plus reading bonus plus slack bonus). A button switches between this session and every session and year loaded into the dashboard. Show it after the analysis, so the discussion is about reading the environment rather than points.
 7. **Takeaways for your portfolio.** Four findings from this class, written out with the numbers, set against Daft, Milliken, Daft and Weick, and groups as information processors, and the portfolio prompt.
 
 The tables further down the dashboard ("Analysis") are for you and the research rather than the room.
@@ -93,13 +93,15 @@ If Assignment 2 is normally submitted before the environment session, move its d
 
 **Each quarter, on every phone.** The student sees the board's question and two signals (out of six that exist for that quarter). For each signal they judge the kind of claim (fact, interpretation or rumour) and the weight they give it. They then rate the environment's complexity and rate of change (1–6), name the main type of uncertainty (state, effect or response; Milliken, 1987), give their confidence (1–5) and lock the reading.
 
-**Then, on the team device.** The team discusses, records a joint reading, and chooses up to two moves paid from slack (start 8, +2 per quarter). Each quarter's event then raises or lowers the team's market position, depending on whether its moves prepared it. Structural moves (integrator, acquisition) work from the next quarter and cost 1 slack per quarter afterwards. A boundary spanner gives the team an Insider card from the next quarter. Forecasting answers one yes/no question about the next quarter. The team also records why, and whether it disagreed.
+**Then, on the team device.** The team discusses, records a joint reading, and chooses up to two moves paid from slack (start 8, +2 per quarter). Each quarter's event then raises or lowers the team's market position, depending on whether its moves prepared it.
+
+**Spending has consequences.** Buffering, contracts and lobbying cover the quarter they are bought and the next. If one is not needed in either quarter, it costs 1 market position (stock written off, minimum volumes paid, or public criticism of the lobbying). Structural moves cost 1 slack per quarter once in effect. Slack kept to the end is worth 1 point per 2 slack. Doing nothing therefore has real value, and buying moves indiscriminately does not pay: in simulations, doing nothing and spending everything on poorly aimed moves both end around 0 before the reading bonus, while careful play ends around 10. Structural moves (integrator, acquisition) work from the next quarter and cost 1 slack per quarter afterwards. A boundary spanner gives the team an Insider card from the next quarter. Forecasting answers one yes/no question about the next quarter. The team also records why, and whether it disagreed.
 
 **Before the reveal.** The team device pauses while each student answers one question privately on their phone: whose view shaped the team's reading most this quarter (a member number, or "no one: it was shared"). Answering before the reveal keeps the answer free of the outcome.
 
 **Reveal.** The team device shows what happened, the score, which signals each member held and whether they were true, and a four-character code. Typing the code on a phone shows that student the truth of their own signals and opens the next quarter. The true environment itself is only shown at the end.
 
-**End.** The team sees its readings against the true environment, its market position, a reading bonus (+1 for each quarter within 2 points), the final score (market position plus bonus), and answers a team consent question. Each student takes the final test, writes three short reflections and rates the game.
+**End.** The team sees its readings against the true environment, its market position, a reading bonus (+1 for each quarter within 2 points), a slack bonus (+1 per 2 slack kept), the final score (the sum of the three), and answers a team consent question. Each student takes the final test, writes three short reflections and rates the game.
 
 ## Randomization
 
@@ -206,7 +208,7 @@ The dashboard's exports turn these into three tables: one row per student and qu
 - Briefings, signals, events and Insider cards are in `QUARTERS`; moves in `MOVES`; scoring in `scoreQuarter`; tests in `FORMS`.
 - Each quarter needs exactly six signals, three of them marked `T`, so every hand type can be dealt.
 - If you change the true environment or the designed types, change `TRUTH` in `dashboard.html` too.
-- Change `contentVersion` whenever you change content, and `cohort` every year. Both are stored with every row.
+- Change `contentVersion` whenever you change content, and `cohort` every year. Both are stored with every row. Content version 2 introduced the slack bonus and the cost of unneeded moves; do not pool final scores or move measures with version 1 data.
 
 ## Troubleshooting
 
