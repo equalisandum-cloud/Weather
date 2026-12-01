@@ -200,7 +200,7 @@ function build(rows){
     if (!r.session || !r.team) continue;
     const tm = T(r.session, r.team);
     if (r.kind === "teamstart"){ tm.n = r.n; tm.solo = !!r.solo; tm.cohort = r.cohort; }
-    else if (r.kind === "team"){ tm.quarters[r.q] = r; if (r.solo) tm.solo = true; tm.n = tm.n || r.n; }
+    else if (r.kind === "team"){ tm.quarters[r.q] = r; if (r.solo) tm.solo = true; tm.n = tm.n || r.n; tm.cohort = tm.cohort || r.cohort; }
     else if (r.kind === "teamfinal"){ tm.final = r; if (r.solo) tm.solo = true; }
     else if (r.member){ const m = M(tm, r.member);
       if (r.kind === "pre") m.pre = r; else if (r.kind === "post") m.post = r; else if (r.kind === "ind") m.ind[r.q] = r;
@@ -279,11 +279,11 @@ function pathSVG(teams, opt = {}){
     <p class="legend small"><span style="color:var(--accent)">● True environment</span>${opt.byHand ? Object.entries(HAND_COL).map(([h, c]) => `<span style="color:${c}">● ${h} hand</span>`).join("") : opt.teams === false ? "" : teams.map((tm, k) => `<span style="color:${COLORS[k % COLORS.length]}">● ${esc(tm.team)}</span>`).join("")}</p>`;
 }
 let step = 1, present = false;
-const STEPS = ["Where you thought you were", "The false alarm", "Did discussion help?", "Naming the uncertainty", "Structure and slack", "Takeaways for your portfolio"];
+const STEPS = ["Where you thought you were", "The false alarm", "Did discussion help?", "Naming the uncertainty", "Structure and slack", "Leaderboard", "Takeaways for your portfolio"];
 function togglePresent(){ present = !present; document.body.classList.toggle("present", present); refresh(); if (present) window.scrollTo(0, 0); }
 function goStep(n){ step = Math.min(STEPS.length, Math.max(1, n)); refresh(); }
 function debriefView(teams){
-  const body = [stepPaths, stepFalseAlarm, stepDiscussion, stepTypes, stepStructure, stepTakeaways][step - 1](teams);
+  const body = [stepPaths, stepFalseAlarm, stepDiscussion, stepTypes, stepStructure, stepLeaderboard, stepTakeaways][step - 1](teams);
   return `<section class="panel" id="debrief"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Debrief ${step} of ${STEPS.length}: ${STEPS[step - 1]}</h2>
     <div class="row"><button class="btn" onclick="goStep(step-1)">Previous</button><button class="btn primary" onclick="goStep(step+1)">Next</button><button class="btn" onclick="togglePresent()">${present ? "Exit presentation" : "Present"}</button></div></div>
     <p class="small muted">${STEPS.map((t, i) => i + 1 === step ? `<b>${i + 1}. ${t}</b>` : `<a href="#" onclick="goStep(${i + 1});return false">${i + 1}. ${t}</a>`).join(" · ")}</p>${body}</section>`;
@@ -367,14 +367,40 @@ function stepStructure(teams){
   const zero = teams.filter(tm => [1,2,3,4].some(q => tm.quarters[q] && tm.quarters[q].slackEnd === 0));
   return `${missingNote(teams)}<p class="lead">Structural moves, a new department with an integrator or an acquisition, are slow and sticky: they start working a quarter later and keep costing slack every quarter after. Protection and information moves are quick but do not last. Slack is the organization's spare capacity to respond; once it is gone, the team can only watch.</p>
     <p>This mirrors a central tension in organization theory. A more complex environment calls for more specialised units and more integration (Lawrence and Lorsch's differentiation and integration, in Daft's chapter), and owning a supplier reduces dependence on it (resource dependence). But each commitment also reduces flexibility.${zero.length ? ` Teams that ran out of slack at some point: <b>${zero.map(t => esc(t.team)).join(", ")}</b>.` : ""}</p>
-    <div class="tablewrap"><table><tr><th>Team</th><th>Structural moves</th><th>Slack at the start of each quarter</th><th>Quarters with no moves</th><th>Moves score</th><th>Reading bonus</th><th>Final</th></tr>
+    <div class="tablewrap"><table><tr><th>Team</th><th>Structural moves</th><th>Slack at the start of each quarter</th><th>Quarters with no moves</th><th>Market position</th><th>Reading bonus</th><th>Final</th></tr>
     ${teams.map(tm => { const qs = [1,2,3,4].filter(q => tm.quarters[q]);
       const struct = qs.flatMap(q => (tm.quarters[q].moves || []).filter(m => m === "in" || m === "aq").map(m => (m === "in" ? "integrator" : "acquisition") + " (Q" + q + ")"));
       return `<tr><td><b>${esc(tm.team)}</b></td><td>${struct.join(", ") || "none"}</td><td>${qs.map(q => tm.quarters[q].slackStart).join(" → ")}</td><td>${qs.filter(q => !(tm.quarters[q].moves || []).length).length}</td>
         <td>${tm.final ? tm.final.positionMoves : qs.length ? tm.quarters[qs[qs.length - 1]].position : ""}</td><td>${tm.final ? "+" + tm.final.bonus : ""}</td><td>${tm.final ? "<b>" + tm.final.final + "</b>" : ""}</td></tr>`; }).join("")}</table></div>
     ${qsBox(["Which team committed to structure earliest, and did it pay off?", "Did running low on slack change how carefully you read the environment?", "Where do you see the same trade-off between commitment and flexibility at Novo, for example in manufacturing capacity?"])}
     ${notes(`<p>The integrator only pays off when the team itself reads complexity as 4 or higher: structure helps only if the organization also sees the environment it was built for. A team with an integrator that kept reading the environment as simple paid overhead for nothing. Look for that case.</p>
-      <p>The reading bonus rewards accurate perception separately from the moves. Teams with a good moves score but a low bonus were lucky; teams with a high bonus but a low moves score read well but acted poorly. Both are worth a sentence.</p>`)}`;
+      <p>The reading bonus rewards accurate perception separately from the moves. Teams with a strong market position but a low bonus were lucky; teams with a high bonus but a weak market position read well but acted poorly. Both are worth a sentence.</p>`)}`;
+}
+let lbAll = false;
+function leaderRows(teams){
+  return teams.filter(tm => [1,2,3,4].every(q => tm.quarters[q])).map(tm => {
+    const err = [1,2,3,4].reduce((a, q) => a + errOf(tm.quarters[q], q), 0);
+    const pos = tm.final ? tm.final.positionMoves : tm.quarters[4].position;
+    const bonus = tm.final ? tm.final.bonus : [1,2,3,4].filter(q => errOf(tm.quarters[q], q) <= 2).length;
+    return { tm, err, pos, bonus, final:pos + bonus };
+  });
+}
+function stepLeaderboard(teamsHere){
+  const teams = lbAll ? build(ROWS).teams : teamsHere, rows = leaderRows(teams);
+  if (!rows.length) return `<p class="warn">No team has finished all four quarters yet${lbAll ? " in the loaded data" : " in this session"}.</p>`;
+  const rank = (list, key, dir) => { const s = list.slice().sort((a, b) => dir * (a[key] - b[key]) || a.err - b.err || b.final - a.final); let r = 0, prev = null; return s.map((x, i) => { if (prev === null || x[key] !== prev) r = i + 1; prev = x[key]; return { ...x, r }; }); };
+  const who = x => `<b>${esc(x.tm.team)}</b>${x.tm.solo ? " (solo)" : ""}${lbAll ? `<br><span class="small muted">${esc(x.tm.cohort || "")} · ${esc(x.tm.session)}</span>` : ""}`;
+  const readers = rank(rows, "err", 1), scores = rank(rows, "final", -1);
+  return `<div class="row"><button class="btn ${lbAll ? "" : "primary"}" onclick="lbAll=false;refresh()">This session</button><button class="btn ${lbAll ? "primary" : ""}" onclick="lbAll=true;refresh()">All sessions and years loaded</button></div>
+    <p class="lead">Two rankings, because the game rewards two different things. <b>Best readers</b> ranks teams by how close their readings came to the true environment over all four quarters (total distance; lower is better). <b>Best final score</b> ranks market position plus the reading bonus. A team can read the environment well and still act poorly, or the other way round.</p>
+    <div class="grid" style="align-items:start">
+      <div><h3>Best readers</h3><div class="tablewrap"><table><tr><th>#</th><th>Team</th><th>Total distance from the true environment</th><th>Reading bonus</th></tr>
+        ${readers.map(x => `<tr><td>${x.r}</td><td>${who(x)}</td><td>${x.err}</td><td>+${x.bonus}</td></tr>`).join("")}</table></div></div>
+      <div><h3>Best final score</h3><div class="tablewrap"><table><tr><th>#</th><th>Team</th><th>Market position</th><th>Reading bonus</th><th>Final</th></tr>
+        ${scores.map(x => `<tr><td>${x.r}</td><td>${who(x)}</td><td>${x.pos > 0 ? "+" : ""}${x.pos}</td><td>+${x.bonus}</td><td><b>${x.final}</b></td></tr>`).join("")}</table></div></div></div>
+    <p class="small muted">Only teams that finished all four quarters are ranked. Ties are broken by the smaller total distance.${lbAll ? " The all-time list covers every row loaded into this dashboard on this computer; load earlier years' files to include them." : ""}</p>
+    ${qsBox(["Did the best readers also get the best final score? If not, what went wrong between reading and acting?", "What did the top team do differently in the quarter where others went wrong?"])}
+    ${notes(`<p>Show the leaderboard near the end, after the analysis, so the discussion has been about reading the environment rather than about points. If the two rankings differ, that gap is the best lead-in to the takeaways: perceiving the environment and responding to it are separate skills.</p>`)}`;
 }
 function stepTakeaways(teams){
   const ind = allInd(teams), teamQ = teams.flatMap(tm => [1,2,3,4].filter(q => tm.quarters[q]).map(q => ({ q, r:tm.quarters[q], st:quarterStats(tm, q, false), solo:tm.solo })));
@@ -460,7 +486,7 @@ $("#exInd").onclick = () => {
 };
 $("#exTeam").onclick = () => {
   const { teams } = current(), out = [["cohort","session","team","team_size","solo","quarter","complexity","change","error","type","type_designed","type_correct","confidence",
-    "moves","contract_target","forecast_question","disagreed","insider_card","slack_start","cost","delta","position","seconds_deciding",
+    "moves","contract_target","forecast_question","disagreed","insider_card","slack_start","cost","delta","market_position","seconds_deciding",
     "move_fit_designed","move_fit_own","members_locked_consenting","mean_member_error","best_member_error","worst_member_error","gain_over_mean","gain_over_best","true_signals_held","mean_member_confidence",
     "reading_bonus_total","final_score","nominations","nominations_shared","top_nominee","top_nominee_share","top_nominee_true_cards","top_nominee_confidence",
     "max_true_cards_in_team","max_confidence_in_team","nominations_to_best_informed","nominations_to_most_confident","member_closest_to_team","closest_member_true_cards","closest_member_confidence"]];

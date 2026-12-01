@@ -261,7 +261,7 @@ const nums6 = [1,2,3,4,5,6].map(n => [n, String(n)]);
    STATE AND SUBMISSION
    ===================================================================== */
 let S = null;
-const BUILD = "2026-12-01b";   // shown at the bottom of every screen, to check that a device has the latest version
+const BUILD = "2026-12-01c";   // shown at the bottom of every screen, to check that a device has the latest version
 /* Each browser tab keeps its own game (sessionStorage), so a team device and test phones can run in tabs of one
    browser. A copy is also kept per role (localStorage), so a phone or laptop can resume after the tab is closed. */
 const KEYS = { team:"rtw-v1-team", solo:"rtw-v1-team", member:"rtw-v1-member", retest:"rtw-v1-retest" }, TAB = "rtw-v1-tab";
@@ -271,7 +271,7 @@ function sendForm(p){
   const g = CONFIG.googleForm; if (!g.action || !g.entryId) return;
   const body = new URLSearchParams(); body.append(g.entryId, JSON.stringify(p));
   for (const [k, id] of Object.entries(CONFIG.googleFormColumns || {})) if (id) body.append(id, String(p[k] ?? ""));
-  return fetch(g.action, { method:"POST", mode:"no-cors", body }).catch(() => {});
+  try { return fetch(g.action, { method:"POST", mode:"no-cors", body }).catch(() => {}); } catch(e){ return null; }
 }
 function send(kind, data){
   const row = { game:"weather", dataVersion:CONFIG.dataVersion, contentVersion:CONFIG.contentVersion, cohort:CONFIG.cohort, kind,
@@ -416,7 +416,7 @@ function teamSection(){
   const path = Object.fromEntries(qs.map(q => [q, S.decisions[q]])), bonus = readingBonus(path);
   const members = solo ? [S.member] : Array.from({length:S.n}, (_, i) => i + 1);
   return `<h2>${solo ? "Your decisions" : "The team's readings and decisions"}</h2>
-    <p>Position from moves <b>${S.pos > 0 ? "+" : ""}${S.pos}</b> · reading bonus <b>+${bonus}</b> · final <b>${S.pos + bonus}</b> · slack left <b>${S.slack}</b></p>
+    <p>Market position <b>${S.pos > 0 ? "+" : ""}${S.pos}</b> · reading bonus <b>+${bonus}</b> · final <b>${S.pos + bonus}</b> · slack left <b>${S.slack}</b></p>
     ${pathSVG([{label:"True environment", strong:true, pts:Object.fromEntries([1,2,3,4].map(q => [q, QUARTERS[q].truth]))}, {label:solo ? "Your reading" : "Team reading", pts:path}])}
     <div class="tablewrap"><table><tr><th>Quarter</th><th>${solo ? "You" : "Team"}</th><th>True</th><th>Off by</th><th>Uncertainty (${solo ? "you" : "team"} / designed)</th><th>Moves</th><th>Score</th></tr>
     ${qs.map(q => { const d = S.decisions[q], t = QUARTERS[q].truth;
@@ -552,8 +552,8 @@ const SCREENS = {
     const path = Object.fromEntries([1,2,3,4].map(q => [q, S.decisions[q]]));
     const bonus = readingBonus(path);
     return `<h1>How did you read the weather?</h1>
-      <div class="panel"><div class="stats"><div class="stat">Position from moves<b>${S.pos > 0 ? "+" : ""}${S.pos}</b></div><div class="stat">Reading bonus<b>+${bonus}</b></div><div class="stat">Final<b>${S.pos + bonus}</b></div></div>
-      <p class="small muted">The reading bonus gives +1 for each quarter in which your reading was within 2 points of the true environment (complexity and change differences added).</p>
+      <div class="panel"><div class="stats"><div class="stat">Market position<b>${S.pos > 0 ? "+" : ""}${S.pos}</b></div><div class="stat">Reading bonus<b>+${bonus}</b></div><div class="stat">Final<b>${S.pos + bonus}</b></div></div>
+      <p class="small muted">Market position comes from your moves: each quarter's event raised or lowered it. The reading bonus gives +1 for each quarter in which your reading was within 2 points of the true environment (complexity and change differences added).</p>
       ${pathSVG([{label:"True environment", strong:true, pts:Object.fromEntries([1,2,3,4].map(q => [q, QUARTERS[q].truth]))}, {label:S.role === "solo" ? "Your reading" : "Your team's reading", pts:path}])}
       <div class="tablewrap"><table><tr><th>Quarter</th><th>${S.role === "solo" ? "You" : "Team"}</th><th>True</th><th>Off by</th><th>Main uncertainty (yours / designed)</th></tr>
       ${[1,2,3,4].map(q => `<tr><td>${q}</td><td>${path[q].cx}/${path[q].ch}</td><td>${QUARTERS[q].truth.cx}/${QUARTERS[q].truth.ch}</td><td>${errOf(path[q], q)}</td><td>${esc(path[q].type)} / ${esc(QUARTERS[q].key)}</td></tr>`).join("")}</table></div></div>
@@ -664,7 +664,8 @@ const SCREENS = {
 };
 
 function insiderFor(q){ return q > 1 && QUARTERS[q].insider && (S.bought.bs || []).some(x => x < q) ? QUARTERS[q].insider : null; }
-function statsHTML(){ return `<div class="stats"><div class="stat">Slack<b>${S.slack}</b></div><div class="stat">Position<b>${S.pos > 0 ? "+" : ""}${S.pos}</b></div></div>`; }
+function statsHTML(){ return `<div class="stats"><div class="stat">Slack<b>${S.slack}</b></div><div class="stat">Market position<b>${S.pos > 0 ? "+" : ""}${S.pos}</b></div></div>
+  <p class="small muted" style="margin-top:0">Slack is the spare resources your moves cost. Market position is Novo's standing with patients, payers, partners and supply: each quarter's event raises or lowers it, depending on whether your moves prepared you.</p>`; }
 
 function decideHTML(){
   const q = S.q, solo = S.role === "solo", ins = insiderFor(q), owned = id => (S.bought[id] || []).length > 0;

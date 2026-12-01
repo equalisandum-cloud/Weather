@@ -64,14 +64,15 @@ Students playing alone choose **Play alone**. Everything runs on one device, and
 
 ## The debrief
 
-Load the data in the dashboard, choose the session, and click **Present**. This hides everything except the debrief, in large type for the projector. Six steps, each with three questions for the room:
+Load the data in the dashboard, choose the session, and click **Present**. This hides everything except the debrief, in large type for the projector. Seven steps, each with an explanation for the room, questions, and collapsed notes for you:
 
 1. **Where you thought you were.** Every team's path against the true environment, and how far off each team was per quarter.
 2. **The false alarm.** Every student's quarter-2 reading as a dot, coloured by the hand they were dealt, and which teams spent slack on lobbying.
 3. **Did discussion help?** For each team, the average member's error, the best member's error and the team's error.
 4. **Naming the uncertainty.** The designed type of uncertainty each quarter against what teams and students chose, and how many moves fitted it.
 5. **Structure and slack.** Who committed to an integrator or acquisition, when, and what it did to their slack.
-6. **Takeaways for your portfolio.** Four findings from this class, written out with the numbers, set against Daft, Milliken, Daft and Weick, and groups as information processors, and the portfolio prompt.
+6. **Leaderboard.** Two rankings: best readers (closest to the true environment over the four quarters) and best final score (market position plus reading bonus). A button switches between this session and every session and year loaded into the dashboard. Show it after the analysis, so the discussion is about reading the environment rather than points.
+7. **Takeaways for your portfolio.** Four findings from this class, written out with the numbers, set against Daft, Milliken, Daft and Weick, and groups as information processors, and the portfolio prompt.
 
 The tables further down the dashboard ("Analysis") are for you and the research rather than the room.
 
@@ -92,13 +93,13 @@ If Assignment 2 is normally submitted before the environment session, move its d
 
 **Each quarter, on every phone.** The student sees the board's question and two signals (out of six that exist for that quarter). For each signal they judge the kind of claim (fact, interpretation or rumour) and the weight they give it. They then rate the environment's complexity and rate of change (1–6), name the main type of uncertainty (state, effect or response; Milliken, 1987), give their confidence (1–5) and lock the reading.
 
-**Then, on the team device.** The team discusses, records a joint reading, and chooses up to two moves paid from slack (start 8, +2 per quarter). Structural moves (integrator, acquisition) work from the next quarter and cost 1 slack per quarter afterwards. A boundary spanner gives the team an Insider card from the next quarter. Forecasting answers one yes/no question about the next quarter. The team also records why, and whether it disagreed.
+**Then, on the team device.** The team discusses, records a joint reading, and chooses up to two moves paid from slack (start 8, +2 per quarter). Each quarter's event then raises or lowers the team's market position, depending on whether its moves prepared it. Structural moves (integrator, acquisition) work from the next quarter and cost 1 slack per quarter afterwards. A boundary spanner gives the team an Insider card from the next quarter. Forecasting answers one yes/no question about the next quarter. The team also records why, and whether it disagreed.
 
 **Before the reveal.** The team device pauses while each student answers one question privately on their phone: whose view shaped the team's reading most this quarter (a member number, or "no one: it was shared"). Answering before the reveal keeps the answer free of the outcome.
 
 **Reveal.** The team device shows what happened, the score, which signals each member held and whether they were true, and a four-character code. Typing the code on a phone shows that student the truth of their own signals and opens the next quarter. The true environment itself is only shown at the end.
 
-**End.** The team sees its readings against the true environment, a reading bonus (+1 for each quarter within 2 points), and answers a team consent question. Each student takes the final test, writes three short reflections and rates the game.
+**End.** The team sees its readings against the true environment, its market position, a reading bonus (+1 for each quarter within 2 points), the final score (market position plus bonus), and answers a team consent question. Each student takes the final test, writes three short reflections and rates the game.
 
 ## Randomization
 
