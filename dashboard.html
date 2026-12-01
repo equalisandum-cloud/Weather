@@ -37,6 +37,10 @@ svg text{font-family:var(--ui)}
 .bars div.b{height:16px;border-radius:3px;margin:2px 0}
 .take li{margin-bottom:.6em}
 .qs{background:var(--accent-bg);border-radius:8px;padding:10px 14px;margin-top:12px}
+.lead{font-size:1.05rem}
+.warn{background:#FDF1E7;color:#7A2E0E;border-radius:8px;padding:10px 14px}
+@media (prefers-color-scheme: dark){.warn{background:#3A2416;color:#F6C9A8}}
+details.notes{margin-top:12px;border:1px dashed var(--line);border-radius:8px;padding:8px 12px}
 body.present{font-size:20px} body.present main{max-width:1500px}
 body.present main > h1, body.present main > p, body.present main > section.panel, body.present #out > section:not(#debrief){display:none}
 body.present #debrief{border:none}
@@ -249,9 +253,9 @@ function refresh(){
   $("#out").innerHTML = progressView(teams) + debriefView(teams) + `<section class="panel"><h2>Analysis</h2><p class="small muted">For you and the research, rather than the room.</p></section>` + groupView(teams) + handView(teams) + testView(teams);
 }
 function progressView(teams){
-  return `<section class="panel"><h2>3. Progress</h2><div class="tablewrap"><table><tr><th>Team</th><th>Players</th><th>Phones joined</th><th>Quarters decided</th><th>Final</th><th>Post-tests</th></tr>
+  return `<section class="panel"><h2>3. Progress</h2>${missingNote(teams)}<div class="tablewrap"><table><tr><th>Team</th><th>Players</th><th>Phones joined</th><th>Phone readings</th><th>Team decisions</th><th>Final</th><th>Post-tests</th></tr>
     ${teams.map(tm => { const mem = Object.values(tm.members);
-      return `<tr><td>${esc(tm.session)} · <b>${esc(tm.team)}</b>${tm.solo ? " (solo)" : ""}</td><td>${tm.n ?? ""}</td><td>${mem.filter(m => m.pre).length}</td><td>${Object.keys(tm.quarters).length} of 4</td>
+      return `<tr><td>${esc(tm.session)} · <b>${esc(tm.team)}</b>${tm.solo ? " (solo)" : ""}</td><td>${tm.n ?? ""}</td><td>${mem.filter(m => m.pre).length}</td><td>${mem.reduce((x, m) => x + Object.keys(m.ind).length, 0)}</td><td>${Object.keys(tm.quarters).length} of 4</td>
       <td>${tm.final ? `${tm.final.final} (${tm.final.positionMoves} + ${tm.final.bonus})` : ""}</td><td>${mem.filter(m => m.post).length}</td></tr>`; }).join("")}</table></div></section>`;
 }
 const HAND_COL = { clean:"#15803D", mixed:"#B7791F", noisy:"#A3281D" };
@@ -285,58 +289,92 @@ function debriefView(teams){
     <p class="small muted">${STEPS.map((t, i) => i + 1 === step ? `<b>${i + 1}. ${t}</b>` : `<a href="#" onclick="goStep(${i + 1});return false">${i + 1}. ${t}</a>`).join(" · ")}</p>${body}</section>`;
 }
 const qsBox = list => `<div class="qs"><b>For the room</b><ol style="margin:.3em 0 0">${list.map(x => `<li>${x}</li>`).join("")}</ol></div>`;
+const notes = html => `<details class="notes"><summary>Notes for you (not for the projector)</summary>${html}</details>`;
 const allInd = teams => teams.flatMap(tm => Object.values(tm.members).flatMap(m => Object.values(m.ind)));
+const missingTeamRows = teams => teams.filter(tm => !tm.solo && !Object.keys(tm.quarters).length && Object.values(tm.members).some(m => Object.keys(m.ind).length));
+function missingNote(teams){
+  const miss = missingTeamRows(teams);
+  return miss.length ? `<p class="warn">No team decisions have arrived from team ${miss.map(t => esc(t.team)).join(", ")}, although its phones sent their readings. Usually the team device was running an older copy of the page without the form settings (GitHub Pages can take a few minutes to update, and browsers cache), or it was offline. Download the data from that team device ("Download this device's data") and load the file above.</p>` : "";
+}
+
 function stepPaths(teams){
-  return `<div class="grid" style="align-items:start"><div>${pathSVG(teams)}</div>
-    <div><div class="tablewrap"><table><tr><th>Team</th>${[1,2,3,4].map(q => `<th>Q${q}<br><span class="small muted">true ${TRUTH[q].cx}/${TRUTH[q].ch}</span></th>`).join("")}<th>Total off</th></tr>
+  const tq = teams.flatMap(tm => [1,2,3,4].filter(q => tm.quarters[q]).map(q => ({ tm, q, e:errOf(tm.quarters[q], q) })));
+  const worst = tq.slice().sort((a, b) => b.e - a.e)[0], qErr = [1,2,3,4].map(q => mean(tq.filter(x => x.q === q).map(x => x.e)));
+  return `${missingNote(teams)}<div class="grid" style="align-items:start"><div>${pathSVG(teams)}</div>
+    <div><p class="lead">Each dashed line is one team's reading of the environment, quarter by quarter. The thick line is the environment as it really was. The grey cross divides the grid into Daft's four environments: simple and stable (low uncertainty, bottom left), complex and stable (low to moderate, bottom right), simple and unstable (high to moderate, top left), and complex and unstable (high uncertainty, top right).</p>
+    <p>Over the four quarters the real environment drifted from low uncertainty to high uncertainty. That drift is the point: organizations rarely face one sudden shock, they face a slow change they have to notice in time.${tq.length ? ` On average, team readings were <b>${f2(mean(tq.map(x => x.e)))}</b> points away from the true environment. The hardest quarter was <b>${qErr.indexOf(Math.max(...qErr.filter(v => v !== null))) + 1}</b>; the largest single gap was team <b>${esc(worst.tm.team)}</b> in quarter ${worst.q}, ${worst.e} points off.` : ""}</p>
+    <div class="tablewrap"><table><tr><th>Team</th>${[1,2,3,4].map(q => `<th>Q${q}<br><span class="small muted">true ${TRUTH[q].cx}/${TRUTH[q].ch}</span></th>`).join("")}<th>Total off</th></tr>
     ${teams.map(tm => { const qs = [1,2,3,4].filter(q => tm.quarters[q]); return `<tr><td><b>${esc(tm.team)}</b>${tm.solo ? " (solo)" : ""}</td>${[1,2,3,4].map(q => { const r = tm.quarters[q]; return `<td>${r ? `${r.cx}/${r.ch}<br><span class="small muted">off ${errOf(r, q)}</span>` : ""}</td>`; }).join("")}<td><b>${qs.reduce((a, q) => a + errOf(tm.quarters[q], q), 0)}</b></td></tr>`; }).join("")}</table></div>
-    ${qsBox(["Where did your path leave the true one, and which signal pulled you there?", "All teams played the same world. Why did your readings differ?", "Was it complexity or change you misjudged more often?"])}</div></div>`;
+    ${qsBox(["Where did your path leave the true one, and which signal pulled you there?", "All teams played the same world. Why did your readings differ?", "Was it complexity or the rate of change that you misjudged more often?"])}
+    ${notes(`<p>Start with the team closest to the true path and the team furthest from it, for the same quarter, and let them explain their reasoning to each other. The contrast does the teaching.</p>
+      <p>Theory to bring in: managers act on the environment they perceive, not on the environment as it is (Daft & Weick, 1984), and structure follows the perceived environment. Sund (2015), on the reading list, revisits how organizations interpret uncertainty. Point out that a team reading "low uncertainty" in quarter 4 would, by Daft's logic, choose a mechanistic structure exactly when an organic one was needed.</p>`)}</div></div>`;
 }
 function stepFalseAlarm(teams){
   const rs = allInd(teams).filter(r => r.q === 2), by = h => rs.filter(r => r.hand === h);
   const lob = teams.filter(tm => tm.quarters[2] && (tm.quarters[2].moves || []).includes("lo"));
-  const held = rs.filter(r => r.cards.some(c => c.id === "A" || c.id === "B"));
-  return `<p>In quarter 2 the loud news (newsletter A, headline B) pointed to price caps, but no vote was scheduled. The true rate of change was ${TRUTH[2].ch}.</p>
+  const held = rs.filter(r => r.cards.some(c => c.id === "A" || c.id === "B")), heldC = rs.filter(r => r.cards.some(c => c.id === "C"));
+  return `${missingNote(teams)}<p class="lead">In quarter 2 the loudest news, a Washington newsletter (signal A) and a front-page headline (B), said price caps were about to pass. A quiet document, the committee calendar (C), showed that no vote was even scheduled. The true rate of change was ${TRUTH[2].ch}: moderate, not turbulent.</p>
+    <p>Every dot is one student's private reading before the team discussion, coloured by the hand the game dealt them: a <b>clean</b> hand held two true signals, a <b>mixed</b> hand one true signal and one that was partly true or noise, a <b>noisy</b> hand no true signal. Because the hands were random, differences between the colours show what the information itself did to people's readings.</p>
     <div class="grid" style="align-items:start"><div>${pathSVG(teams, { dotsQ:2, byHand:true, teams:false })}</div>
-    <div><table><tr><th>Hand in quarter 2</th><th>Students</th><th>Mean rating of change</th></tr>
-    ${["clean","mixed","noisy"].map(h => `<tr><td><span style="color:${HAND_COL[h]}">●</span> ${h}</td><td>${by(h).length}</td><td>${f2(mean(by(h).map(r => r.ch)))}</td></tr>`).join("")}
-    <tr><td>Held newsletter A or headline B</td><td>${held.length}</td><td>${f2(mean(held.map(r => r.ch)))}</td></tr></table>
-    <p>Teams that lobbied in quarter 2: <b>${lob.length ? lob.map(t => esc(t.team)).join(", ") : "none"}</b>${lob.length ? " (2 slack each, for nothing)" : ""}.</p>
-    ${qsBox(["Who held the newsletter or the headline? How did you weigh them against the committee calendar?", "What made the noise convincing: the source, the tone, or the fact that it fitted what you expected?", "Milliken calls this state uncertainty. What would have reduced it?"])}</div></div>`;
+    <div><table><tr><th>Students in quarter 2</th><th>Number</th><th>Average rating of change</th></tr>
+    ${["clean","mixed","noisy"].map(h => `<tr><td><span style="color:${HAND_COL[h]}">●</span> ${h} hand</td><td>${by(h).length}</td><td>${f2(mean(by(h).map(r => r.ch)))}</td></tr>`).join("")}
+    <tr><td>Held the newsletter or the headline</td><td>${held.length}</td><td>${f2(mean(held.map(r => r.ch)))}</td></tr>
+    <tr><td>Held the committee calendar</td><td>${heldC.length}</td><td>${f2(mean(heldC.map(r => r.ch)))}</td></tr></table>
+    <p>Teams that lobbied in quarter 2: <b>${lob.length ? lob.map(t => esc(t.team)).join(", ") : "none"}</b>${lob.length ? ". Each spent 2 slack fighting a bill that never came to a vote." : "."}</p>
+    ${qsBox(["Who held the newsletter or the headline? How did you weigh them against the committee calendar?", "What made the noise convincing: the source, the tone, or that it fitted what you already expected?", "Milliken calls this state uncertainty: not knowing what is happening. What would have reduced it?"])}
+    ${notes(`<p>Listen for the student who held the calendar. Did they speak up, and was a dull, authoritative document outweighed by two vivid but weak ones? That is the core lesson: salience is not reliability.</p>
+      <p>Theory to bring in: Milliken (1987) separates state, effect and response uncertainty; quarter 2 is designed as state uncertainty. A boundary spanner (Daft) exists precisely to reduce it, and teams that had one received an Insider card saying no vote was scheduled. If such a team still misread the quarter, ask why the insider was not believed.</p>`)}</div></div>`;
 }
 function stepDiscussion(teams){
   const multi = teams.filter(tm => !tm.solo).map(tm => { const st = [1,2,3,4].map(q => quarterStats(tm, q, false)).filter(x => x.tErr !== null && x.nLocked);
     return { tm, mem:mean(st.map(x => x.meanErr)), best:mean(st.map(x => x.best)), team:mean(st.map(x => x.tErr)), n:st.length, better:st.filter(x => x.gainMean > 0).length, beatBest:st.filter(x => x.gainBest > 0).length }; }).filter(x => x.n);
-  if (!multi.length) return `<p class="muted">No team has both phone readings and team readings yet.</p>`;
+  const intro = `<p class="lead">Before each discussion, every student locked a private reading on their phone. The team then agreed on a joint reading. Comparing the two shows what the discussion did: did the team end up closer to the truth than its members were on their own, or did it drift away?</p>`;
+  if (!multi.length){
+    const solo = teams.length && teams.every(tm => tm.solo);
+    return `${missingNote(teams)}${intro}<p class="warn">${solo ? "Only solo players are in the data for this session, so there is no team discussion to compare." : "This step needs, for the same team and quarter, both the phones' private readings and the team device's decision. They have not both arrived yet."}</p>`;
+  }
   const bar = (v, col) => `<div class="b" style="width:${Math.max(2, 100 * v / 10)}%;background:${col}"></div>`;
-  return `<p>Error is how far a reading was from the true environment (complexity and change differences added). Bars show the average over the quarters.</p>
+  return `${missingNote(teams)}${intro}<p>Error is the distance from the true environment, complexity and change differences added: 0 is a perfect reading. Each bar is the average over the quarters. If the team bar is shorter than the average member's, discussion helped; if it is shorter than the best member's, the team beat everyone in it.</p>
     <div class="grid" style="align-items:start"><div class="bars">${multi.map(x => `<p style="margin:.8em 0 .2em"><b>${esc(x.tm.team)}</b> <span class="small muted">team better than its average member in ${x.better} of ${x.n} quarters, better than its best member in ${x.beatBest}</span></p>
       <div class="small">Average member ${f2(x.mem)}</div>${bar(x.mem, "#B7791F")}<div class="small">Best member ${f2(x.best)}</div>${bar(x.best, "#15803D")}<div class="small">Team ${f2(x.team)}</div>${bar(x.team, "var(--accent)")}`).join("")}</div>
-    <div>${influenceSummary(teams)}${qsBox(["When did the team end up worse than one of its members? Whose signal was lost in the discussion?", "Did the member with the clean hand speak up, and did the others listen?", "Daft and Weick describe organizations as interpretation systems. What does your team's discussion say about how interpretation happens in groups?"])}</div></div>`;
+    <div>${influenceSummary(teams)}${qsBox(["When did the team end up worse than one of its members? Whose signal was lost in the discussion?", "Did the member with the best signals speak up, and did the others listen? Or did the most confident voice decide?", "Daft and Weick describe organizations as interpretation systems. What does your team's discussion say about how interpretation happens in groups?"])}
+    ${notes(`<p>The interesting cases are the quarters where the team did worse than its best member: the right information was in the room and got lost. Ask that team to reconstruct the discussion.</p>
+      <p>Theory to bring in: groups can pool what members know, but information held by only one member is often under-discussed (the "hidden profile" problem; Stasser & Titus, 1985). Groups also tend to follow confident members, which only helps when confidence tracks knowledge (Bahrami et al., 2010). The nominations show whom students thought led the discussion; compare that with who actually held the true signals.</p>`)}</div></div>`;
 }
 function influenceSummary(teams){
   const st = teams.filter(tm => !tm.solo).flatMap(tm => [1,2,3,4].map(q => influenceStats(tm, q, false)));
   const named = st.reduce((a, x) => a + x.nNamed, 0); if (!named) return "";
   const best = st.reduce((a, x) => a + x.toBest, 0), conf = st.reduce((a, x) => a + x.toConf, 0), shared = st.reduce((a, x) => a + x.shared, 0);
-  return `<p><b>Whose view shaped the reading?</b> Of ${named} nominations, <b>${Math.round(100 * best / named)}%</b> went to a member holding the most true signals in the team that quarter, and <b>${Math.round(100 * conf / named)}%</b> to a member with the highest confidence. ${shared} answers said the view was shared.</p>`;
+  return `<p><b>Whose view shaped the reading?</b> Before each reveal, every student named the member whose view shaped the team's reading most. Of ${named} nominations, <b>${Math.round(100 * best / named)}%</b> went to a member who held the most true signals in the team that quarter, and <b>${Math.round(100 * conf / named)}%</b> to a member with the highest confidence. ${shared} answers said the view was shared. When the two percentages differ, influence followed one more than the other.</p>`;
 }
 function stepTypes(teams){
-  const rows = [1,2,3,4].map(q => { const ts = teams.map(tm => tm.quarters[q]).filter(Boolean), ind = allInd(teams).filter(r => r.q === q);
-    const cnt = k => ts.filter(t => t.type === k).length, fitD = mean(ts.filter(t => (t.moves || []).length).map(t => t.moves.filter(m => MOVE_TYPE[m] === TRUTH[q].key).length / t.moves.length));
-    return `<tr><td>${q}. ${esc(TRUTH[q].title)}</td><td><b>${TRUTH[q].key}</b></td><td>${["state","effect","response"].map(k => `${k} ${cnt(k)}`).join(" · ")}</td><td>${ind.length ? Math.round(100 * ind.filter(r => r.type === TRUTH[q].key).length / ind.length) + "%" : ""}</td><td>${fitD === null ? "" : Math.round(100 * fitD) + "%"}</td></tr>`; }).join("");
-  return `<p>Milliken distinguishes state uncertainty (what is happening), effect uncertainty (what it means for us) and response uncertainty (what we can do). Each quarter was designed around one of them.</p>
-    <div class="tablewrap"><table><tr><th>Quarter</th><th>Designed</th><th>Teams chose</th><th>Students who chose the designed type</th><th>Moves that fit the designed type</th></tr>${rows}</table></div>
-    <p class="small muted">Moves by type, as used here: state: boundary spanner, forecasting · effect: cooptation, integrator · response: buffering, contract or joint venture, lobbying, acquisition.</p>
-    ${qsBox(["Which quarter was hardest to classify, and why?", "Did naming the type of uncertainty change which moves you chose, or did you choose the moves first?", "Which kind of uncertainty is Novo facing right now?"])}`;
+  const ind = allInd(teams);
+  const rows = [1,2,3,4].map(q => { const ts = teams.map(tm => tm.quarters[q]).filter(Boolean), iq = ind.filter(r => r.q === q);
+    const cnt = (list, k) => list.filter(t => t.type === k).length, withMoves = ts.filter(t => (t.moves || []).length);
+    const fitD = mean(withMoves.map(t => t.moves.filter(m => MOVE_TYPE[m] === TRUTH[q].key).length / t.moves.length));
+    return `<tr><td>${q}. ${esc(TRUTH[q].title)}</td><td><b>${TRUTH[q].key}</b></td>
+      <td>${ts.length ? ["state","effect","response"].map(k => `${k} ${cnt(ts, k)}`).join(" · ") : '<span class="muted">no team decisions</span>'}</td>
+      <td>${iq.length ? ["state","effect","response"].map(k => `${k} ${cnt(iq, k)}`).join(" · ") : '<span class="muted">no phone readings</span>'}</td>
+      <td>${fitD === null ? "" : Math.round(100 * fitD) + "%"}</td></tr>`; }).join("");
+  return `${missingNote(teams)}<p class="lead">Milliken (1987) argues that "uncertainty" covers three different problems. <b>State uncertainty</b>: you cannot tell what is happening in the environment. <b>Effect uncertainty</b>: you know what is happening, but not what it will mean for your organization. <b>Response uncertainty</b>: you know what is happening and what it means, but not what you can do about it or what each option would lead to.</p>
+    <p>Each problem calls for a different kind of move. State uncertainty calls for information (a boundary spanner, forecasting). Effect uncertainty calls for interpretation and integration (cooptation of those affected, an integrator who pulls the organization's views together). Response uncertainty calls for options and protection (buffering, contracts, lobbying, acquisition). Each quarter was designed around one type. The table shows how teams and students classified it, and how many of the teams' moves fitted the designed type.</p>
+    <div class="tablewrap"><table><tr><th>Quarter</th><th>Designed type</th><th>Teams chose</th><th>Students chose (privately)</th><th>Team moves fitting the designed type</th></tr>${rows}</table></div>
+    ${qsBox(["Which quarter was hardest to classify, and why?", "Did naming the type of uncertainty change which moves you chose, or did you choose the moves first and the label afterwards?", "Which kind of uncertainty is Novo facing right now? What would Milliken advise?"])}
+    ${notes(`<p>The designed types are a judgment, not a fact: quarter 1, for example, can reasonably be read as response uncertainty (the team knows demand outruns capacity and must decide what to do). Invite disagreement with the key; a good argument against it is a good portfolio paragraph.</p>
+      <p>A gap between "students chose" and "teams chose" shows the discussion changing the diagnosis. A team that names the type correctly but still picks unrelated moves shows that diagnosis and action are separate skills.</p>`)}`;
 }
 function stepStructure(teams){
-  return `<p>Structural moves start a quarter later and cost slack every quarter after that. In a turning environment, early commitments can leave a team without room to act.</p>
+  const zero = teams.filter(tm => [1,2,3,4].some(q => tm.quarters[q] && tm.quarters[q].slackEnd === 0));
+  return `${missingNote(teams)}<p class="lead">Structural moves, a new department with an integrator or an acquisition, are slow and sticky: they start working a quarter later and keep costing slack every quarter after. Protection and information moves are quick but do not last. Slack is the organization's spare capacity to respond; once it is gone, the team can only watch.</p>
+    <p>This mirrors a central tension in organization theory. A more complex environment calls for more specialised units and more integration (Lawrence and Lorsch's differentiation and integration, in Daft's chapter), and owning a supplier reduces dependence on it (resource dependence). But each commitment also reduces flexibility.${zero.length ? ` Teams that ran out of slack at some point: <b>${zero.map(t => esc(t.team)).join(", ")}</b>.` : ""}</p>
     <div class="tablewrap"><table><tr><th>Team</th><th>Structural moves</th><th>Slack at the start of each quarter</th><th>Quarters with no moves</th><th>Moves score</th><th>Reading bonus</th><th>Final</th></tr>
     ${teams.map(tm => { const qs = [1,2,3,4].filter(q => tm.quarters[q]);
       const struct = qs.flatMap(q => (tm.quarters[q].moves || []).filter(m => m === "in" || m === "aq").map(m => (m === "in" ? "integrator" : "acquisition") + " (Q" + q + ")"));
       return `<tr><td><b>${esc(tm.team)}</b></td><td>${struct.join(", ") || "none"}</td><td>${qs.map(q => tm.quarters[q].slackStart).join(" → ")}</td><td>${qs.filter(q => !(tm.quarters[q].moves || []).length).length}</td>
         <td>${tm.final ? tm.final.positionMoves : qs.length ? tm.quarters[qs[qs.length - 1]].position : ""}</td><td>${tm.final ? "+" + tm.final.bonus : ""}</td><td>${tm.final ? "<b>" + tm.final.final + "</b>" : ""}</td></tr>`; }).join("")}</table></div>
-    ${qsBox(["Which team committed to structure earliest, and did it pay off?", "Did running low on slack change how carefully you read the environment?", "Where do you see the same trade-off between commitment and flexibility at Novo?"])}`;
+    ${qsBox(["Which team committed to structure earliest, and did it pay off?", "Did running low on slack change how carefully you read the environment?", "Where do you see the same trade-off between commitment and flexibility at Novo, for example in manufacturing capacity?"])}
+    ${notes(`<p>The integrator only pays off when the team itself reads complexity as 4 or higher: structure helps only if the organization also sees the environment it was built for. A team with an integrator that kept reading the environment as simple paid overhead for nothing. Look for that case.</p>
+      <p>The reading bonus rewards accurate perception separately from the moves. Teams with a good moves score but a low bonus were lucky; teams with a high bonus but a low moves score read well but acted poorly. Both are worth a sentence.</p>`)}`;
 }
 function stepTakeaways(teams){
   const ind = allInd(teams), teamQ = teams.flatMap(tm => [1,2,3,4].filter(q => tm.quarters[q]).map(q => ({ q, r:tm.quarters[q], st:quarterStats(tm, q, false), solo:tm.solo })));
@@ -346,17 +384,18 @@ function stepTakeaways(teams){
   const multiQ = teamQ.filter(x => !x.solo && x.st.nLocked);
   const named = teamQ.filter(x => x.r.type === TRUTH[x.q].key), fitWhenNamed = mean(named.filter(x => (x.r.moves || []).length).map(x => x.r.moves.filter(m => MOVE_TYPE[m] === TRUTH[x.q].key).length / x.r.moves.length));
   const items = [];
-  if (ind.length) items.push(`Individual readings were on average <b>${f2(mean(ind.map(r => errOf(r, r.q))))}</b> points off the true environment, furthest in quarter <b>${worstQ}</b> (${esc(TRUTH[worstQ].title)}).`);
-  if (q2("noisy") !== null && q2("clean") !== null) items.push(`In the false-alarm quarter, students with a noisy hand rated change at <b>${f2(q2("noisy"))}</b> on average, against <b>${f2(q2("clean"))}</b> with a clean hand. The true value was ${TRUTH[2].ch}.`);
-  if (multiQ.length) items.push(`Teams were more accurate than their average member in <b>${multiQ.filter(x => x.st.gainMean > 0).length} of ${multiQ.length}</b> team-quarters, and more accurate than their best member in <b>${multiQ.filter(x => x.st.gainBest > 0).length}</b>.`);
-  if (teamQ.length) items.push(`Teams named the designed type of uncertainty in <b>${Math.round(100 * named.length / teamQ.length)}%</b> of quarters${fitWhenNamed !== null ? `; when they did, <b>${Math.round(100 * fitWhenNamed)}%</b> of their moves fitted it` : ""}.`);
-  return `<div class="grid" style="align-items:start"><div><h3>What this class did</h3><ul class="take">${items.map(x => `<li>${x}</li>`).join("") || "<li>No data yet.</li>"}</ul></div>
+  if (ind.length) items.push(`Students' private readings were on average <b>${f2(mean(ind.map(r => errOf(r, r.q))))}</b> points off the true environment, furthest in quarter <b>${worstQ}</b> (${esc(TRUTH[worstQ].title)}). Reading an environment is a skill, and it was hardest when the environment was changing fastest.`);
+  if (q2("noisy") !== null && q2("clean") !== null) items.push(`In the false-alarm quarter, students with a noisy hand rated change at <b>${f2(q2("noisy"))}</b> on average, against <b>${f2(q2("clean"))}</b> with a clean hand; the true value was ${TRUTH[2].ch}. The information you happen to receive shapes the environment you think you are in.`);
+  if (multiQ.length) items.push(`Teams were more accurate than their average member in <b>${multiQ.filter(x => x.st.gainMean > 0).length} of ${multiQ.length}</b> team-quarters, and more accurate than their best member in <b>${multiQ.filter(x => x.st.gainBest > 0).length}</b>. Discussion helps when the right information gets heard.`);
+  if (teamQ.length) items.push(`Teams named the designed type of uncertainty in <b>${Math.round(100 * named.length / teamQ.length)}%</b> of quarters${fitWhenNamed !== null ? `; when they did, <b>${Math.round(100 * fitWhenNamed)}%</b> of their moves fitted it` : ""}. Diagnosing the problem and choosing the response are two different steps.`);
+  return `${missingNote(teams)}<div class="grid" style="align-items:start"><div><h3>What this class did</h3><ul class="take">${items.map(x => `<li>${x}</li>`).join("") || "<li>No data yet.</li>"}</ul></div>
     <div><h3>What the theory says</h3><ul class="take">
-      <li><b>Daft:</b> uncertainty comes from complexity and rate of change, and calls for different structures. Did your moves match your reading?</li>
-      <li><b>Milliken:</b> not knowing what is happening, what it means and what to do are different problems with different remedies.</li>
-      <li><b>Daft and Weick:</b> managers act on the environment they interpret, not on the environment as it is. Your paths show the gap.</li>
-      <li><b>Groups as information processors:</b> teams can pool what members know, or lose it in discussion.</li></ul></div></div>
-    <div class="qs"><b>For your portfolio.</b> Save your team record from the team device and your personal record from your phone. ${esc(PORTFOLIO_PROMPT)}</div>`;
+      <li><b>Daft:</b> uncertainty comes from complexity (how many different sectors matter) and rate of change (how fast they shift). Each combination calls for a different structure. Did your moves match your own reading?</li>
+      <li><b>Milliken:</b> not knowing what is happening, what it means, and what to do are three different problems with different remedies.</li>
+      <li><b>Daft and Weick:</b> organizations act on the environment they interpret, not on the environment as it is. Your paths show the gap between the two.</li>
+      <li><b>Groups as information processors:</b> teams can pool what their members know, or lose it in discussion, depending on who speaks and who is believed.</li></ul></div></div>
+    <div class="qs"><b>For your portfolio.</b> Save your team record from the team device and your personal record from your phone; they go in an appendix. A good analysis has four steps: (1) find your biggest misreading in the records; (2) explain it with Milliken's types and Daft's framework, naming the signals that misled you; (3) compare it with how Novo has actually responded to a similar recent change, using sources from the last 12 months; (4) judge which explains Novo's response better, adaptation to the environment as it is, or management's perception of it.</div>
+    ${notes(`<p>End by asking two or three students what they will write about. It surfaces good portfolio topics for the others, and it makes the link from the game to the assignment explicit.</p>`)}`;
 }
 const cls = v => v === null ? "" : v > 0 ? "pos" : v < 0 ? "neg" : "";
 function groupView(teams){

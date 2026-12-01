@@ -87,7 +87,7 @@ const CONFIG = {
   dataVersion: 1,
   googleForm: { action: "https://docs.google.com/forms/d/e/1FAIpQLScPIzsTyRCjGwc_bC5BOpYZF8J6WR8x0RyzhZ_mis3BCbMjGA/formResponse", entryId: "entry.1093228503" },   // e.g. "https://docs.google.com/forms/d/e/XXXX/formResponse", "entry.123456789"
   googleFormColumns: { session: "", team: "", member: "", kind: "", consent: "" }, // optional extra columns (entry IDs)
-  researchContact: "alq@ruc.dk",     // who students contact to withdraw their data
+  researchContact: "the course lecturer",     // who students contact to withdraw their data
   startSlack: 8, income: 2, maxMoves: 2, cardsPerMember: 2, maxMembers: 8,
   // Shown at the end of every record. Change it to match the portfolio assignment.
   portfolioPrompt: "Using this record, identify the quarter in which you misread the environment most. Explain the misreading with Milliken's three types of uncertainty and Daft's framework of environmental uncertainty. Then compare it with how Novo has actually responded to a comparable recent change in its environment, using sources from the last 12 months. Which explains Novo's response better: adaptation to the environment as it is, or management's perception of it?"
@@ -261,9 +261,12 @@ const nums6 = [1,2,3,4,5,6].map(n => [n, String(n)]);
    STATE AND SUBMISSION
    ===================================================================== */
 let S = null;
-const KEY = "rtw-v1";
-function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
-function load(){ try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch(e){ return null; } }
+const BUILD = "2026-12-01b";   // shown at the bottom of every screen, to check that a device has the latest version
+/* Each browser tab keeps its own game (sessionStorage), so a team device and test phones can run in tabs of one
+   browser. A copy is also kept per role (localStorage), so a phone or laptop can resume after the tab is closed. */
+const KEYS = { team:"rtw-v1-team", solo:"rtw-v1-team", member:"rtw-v1-member", retest:"rtw-v1-retest" }, TAB = "rtw-v1-tab";
+function save(){ if (!S) return; const j = JSON.stringify(S); try { sessionStorage.setItem(TAB, j); } catch(e){} try { localStorage.setItem(KEYS[S.role] || KEYS.team, j); } catch(e){} }
+function load(key){ try { return JSON.parse((key === TAB ? sessionStorage : localStorage).getItem(key) || "null"); } catch(e){ return null; } }
 function sendForm(p){
   const g = CONFIG.googleForm; if (!g.action || !g.entryId) return;
   const body = new URLSearchParams(); body.append(g.entryId, JSON.stringify(p));
@@ -304,8 +307,11 @@ function cardHTML(q, id){
     <div class="from">${esc(s.from)}</div><div>${esc(s.text)}</div></div>`;
 }
 function readingInputs(r = {}){
-  return `<label class="block">How complex is the environment right now?</label>${seg("cx", nums6, r.cx)}<div class="ends"><span>Simple: few, similar sectors</span><span>Complex: many, different sectors</span></div>
-    <label class="block">How fast is it changing?</label>${seg("ch", nums6, r.ch)}<div class="ends"><span>Stable</span><span>Unstable</span></div>
+  return `<label class="block">Complexity: how many different outside actors and forces matter for Novo right now?</label>
+    <p class="small muted">Think of the environment's sectors: customers and patients, competitors, suppliers, regulators and payers, politicians, technology, the economy, public opinion, foreign markets. The more of them matter at once, and the more different they are from each other, the more complex the environment.</p>
+    ${seg("cx", nums6, r.cx)}<div class="ends"><span>1: one or two familiar sectors matter</span><span>6: many different sectors matter at once</span></div>
+    <label class="block">Rate of change: how fast and unpredictably are those sectors changing?</label>
+    ${seg("ch", nums6, r.ch)}<div class="ends"><span>1: stable and predictable</span><span>6: shifting fast, hard to foresee</span></div>
     <label class="block">What is the main uncertainty?</label>${seg("type", TYPES, r.type)}<p class="small muted">${esc(TYPE_DEF)}</p>
     <label class="block">How confident are you in this reading?</label>${seg("conf", [[1,"1"],[2,"2"],[3,"3"],[4,"4"],[5,"5"]], r.conf)}<div class="ends"><span>Guessing</span><span>Very sure</span></div>`;
 }
@@ -470,7 +476,9 @@ function footer(){
   if (TEST && S && S.session && S.team){
     t = `<div class="testbar">Test mode · unlock codes: ${["r1","r2","r3","r4"].map(k => `${k} <b>${unlockCode(S.session, S.team, k)}</b>`).join(" · ")}</div>`;
   }
-  return `${t}<div class="footer">${S ? `<button class="btn link" data-act="download">Download this device's data</button> <button class="btn link" data-act="reset">Reset this device</button>` : ""}</div>`;
+  const status = CONFIG.googleForm.action && CONFIG.googleForm.entryId ? "Answers are sent to your lecturer's form." : "Not connected to a form: answers stay on this device.";
+  return `${t}<div class="footer">${S ? `<button class="btn link" data-act="download">Download this device's data</button> <button class="btn link" data-act="reset">Reset this device</button>` : ""}
+    <p class="small muted">${status} Version ${BUILD}.</p></div>`;
 }
 const joinLink = () => `${baseUrl()}?s=${encodeURIComponent(S.session)}&t=${encodeURIComponent(S.team)}&n=${S.n}`;
 
@@ -561,7 +569,9 @@ const SCREENS = {
 
   /* ---------- member phone ---------- */
   memberJoin(){
-    return `<h1>Join your team</h1><div class="panel">
+    return `<h1>Join your team</h1>
+      ${S.resume ? `<div class="panel"><p>This device has already played in team ${esc(S.team)} as <b>member ${S.resume}</b>.</p><button class="btn primary" data-act="resumeMember">Continue as member ${S.resume}</button></div>` : ""}
+      <div class="panel">${S.resume ? "<h2>Or join as someone else</h2>" : ""}
       <label class="block" for="sess">Session code</label><input type="text" id="sess" value="${esc(S.session || params.get("s") || "")}" autocomplete="off">
       <label class="block" for="tm">Team code (on your team's screen)</label><input type="text" id="tm" value="${esc(S.team || params.get("t") || "")}" autocomplete="off">
       <label class="block">Your member number (each of you picks a different one)</label>${seg("mem", Array.from({length:S.teamN || CONFIG.maxMembers}, (_, i) => [i + 1, String(i + 1)]), S.member)}
@@ -713,12 +723,12 @@ const ACT = {
   openRecord(){ S.prevScreen = S.screen; go("record"); },
   back(){ go(S.prevScreen || "start"); },
   print(){ window.print(); },
-  saveRecord, reset(){ if (confirm("Reset this device? Unsent answers on it will be lost.")){ localStorage.removeItem(KEY); S = null; history.replaceState(null, "", baseUrl()); render(); } },
+  saveRecord, reset(){ if (confirm("Reset this device? Answers that were not sent will be lost.")){ try { localStorage.removeItem(KEYS[S.role] || KEYS.team); sessionStorage.removeItem(TAB); } catch(e){} S = null; history.replaceState(null, "", baseUrl()); render(); } },
   newTeam(){ S = newTeamState("team"); go("teamSetup"); },
   newMember(){ S = { role:"member", screen:"memberJoin", sent:[] }; go("memberJoin"); },
   newSolo(){ S = newTeamState("solo"); S.member = 1; go("soloSetup"); },
   newRetest(){
-    const prev = load();
+    const prev = load(KEYS.member);
     S = { role:"retest", screen:"retest", sent:[], session:prev?.session || "", team:prev?.team || "", member:prev?.member || "", priorConsent:prev?.consent || null };
     S.retestForm = (prev?.forms && prev.forms[2]) || "C"; go("retest");
   },
@@ -773,6 +783,7 @@ const ACT = {
   },
 
   /* member */
+  resumeMember(){ const m = load(KEYS.member); if (m && m.screen){ S = m; save(); render(); } },
   memberJoin(){
     const s = normCode($("#sess").value), t = normCode($("#tm").value), m = +val("mem");
     if (!s || !t) return err("Type the session code and your team's code.");
@@ -863,13 +874,17 @@ document.addEventListener("change", e => {
    START
    ===================================================================== */
 (function start(){
-  const saved = load(), s = normCode(params.get("s")), t = normCode(params.get("t"));
+  const s = normCode(params.get("s")), t = normCode(params.get("t")), tab = load(TAB);
   if (params.has("retest")){ S = null; ACT.newRetest(); return; }
   if (t && s){
-    if (saved && saved.role === "member" && saved.session === s && saved.team === t){ S = saved; return render(); }
-    S = { role:"member", screen:"memberJoin", sent:[], session:s, team:t, teamN:+params.get("n") || null }; return render();
+    const same = x => x && x.role === "member" && x.session === s && x.team === t && x.screen;
+    if (same(tab)){ S = tab; return render(); }
+    const m = load(KEYS.member);
+    S = { role:"member", screen:"memberJoin", sent:[], session:s, team:t, teamN:+params.get("n") || null, resume:same(m) ? m.member : null }; return render();
   }
-  if (saved && saved.screen){ S = saved; return render(); }
+  if (tab && tab.screen){ S = tab; return render(); }
+  const team = load(KEYS.team); if (team && team.screen){ S = team; return render(); }
+  const mem = load(KEYS.member); if (mem && mem.screen){ S = mem; return render(); }
   S = null; render();
 })();
 </script>

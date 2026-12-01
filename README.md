@@ -207,6 +207,11 @@ The dashboard's exports turn these into three tables: one row per student and qu
 - If you change the true environment or the designed types, change `TRUTH` in `dashboard.html` too.
 - Change `contentVersion` whenever you change content, and `cohort` every year. Both are stored with every row.
 
+## Troubleshooting
+
+- **The dashboard says no team decisions have arrived, but the phones' readings have.** The team device's rows never reached the form. Most often the team device had loaded an older copy of the page, from before the form settings were committed: GitHub Pages takes a few minutes to update, and browsers keep old copies. The bottom of every screen shows the version and whether the page is connected to a form ("Answers are sent to your lecturer's form" or "Not connected to a form"). To recover the data, click "Download this device's data" on the team device and load the file in the dashboard. Before class, reload the team devices once and check that line.
+- **Testing on one computer.** Each browser tab keeps its own game, so you can run the team device and several phones as tabs of one browser. A phone that closes its tab and opens the join link again is offered "Continue as member N".
+
 ## Known limits
 
 - The team device cannot see whether the phones have locked; the team (or you) decides when to move on.
